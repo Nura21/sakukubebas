@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = 'http://localhost:5173';
+const baseURL = 'http://127.0.0.1:5173';
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,12 +14,16 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'Mobile Chrome',
-      use: { ...devices['Pixel 7'] },
+      name: 'Redmi 13C (Chrome)',
+      use: {
+        ...devices['Pixel 7'],
+        channel: 'chrome',
+        viewport: { width: 360, height: 800 },
+      },
     },
   ],
   webServer: {
-    command: 'npm run dev -- --port 5173 --strictPort',
+    command: 'npm run dev -- --port 5173 --host 127.0.0.1 --strictPort',
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

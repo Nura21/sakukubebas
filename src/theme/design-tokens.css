@@ -1,0 +1,349 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAF9F6;
+  --bg-surface: #FFFFFF;
+  --bg-surface-muted: #F3F2ED;
+  --border-subtle: #E7E5E0;
+  --ink-primary: #181B24;
+  --ink-secondary: #64748B;
+  --accent-primary: #4338CA;
+  --accent-soft: #EEF2FF;
+  --status-savings: #10B981;
+  --status-savings-soft: #ECFDF5;
+  --status-warning: #D97706;
+  --status-warning-soft: #FFFBEB;
+  --status-over: #E11D48;
+  --status-over-soft: #FFF1F2;
+
+  --hero-bg: #181B24;
+  --hero-surface: #232836;
+  --hero-ink: #FFFFFF;
+  --hero-ink-muted: #94A3B8;
+
+  --gutter-x: 16px;
+  --card-gap: 12px;
+  --touch-min: 44px;
+  --radius-card: 16px;
+  --radius-sheet: 24px;
+  --radius-btn: 14px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --text-hero: clamp(1.5rem, 6.5vw, 1.875rem);
+  --text-title: clamp(1.125rem, 4.5vw, 1.25rem);
+  --text-card-title: 0.875rem;
+  --text-amount: 0.875rem;
+  --text-body: 0.75rem;
+  --text-micro: 0.6875rem;
+
+  /* Ionic overrides so Ionic plays harmoniously with SakuBebas tokens */
+  --ion-background-color: var(--bg-canvas);
+  --ion-text-color: var(--ink-primary);
+  --ion-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.dark {
+  --bg-canvas: #0E1117;
+  --bg-surface: #161B26;
+  --bg-surface-muted: #1E2534;
+  --border-subtle: #242B3A;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #94A3B8;
+  --accent-primary: #818CF8;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --status-savings: #34D399;
+  --status-savings-soft: rgba(52, 211, 153, 0.14);
+  --status-warning: #FBBF24;
+  --status-warning-soft: rgba(251, 191, 36, 0.14);
+  --status-over: #FB7185;
+  --status-over-soft: rgba(251, 113, 133, 0.15);
+
+  --hero-bg: #161B26;
+  --hero-surface: #1E2534;
+  --hero-ink: #F8FAFC;
+  --hero-ink-muted: #94A3B8;
+
+  --ion-background-color: var(--bg-canvas);
+  --ion-text-color: var(--ink-primary);
+}
+
+@media (max-width: 359px) {
+  :root {
+    --gutter-x: 12px;
+    --card-gap: 10px;
+  }
+}
+
+@media (min-width: 390px) {
+  :root {
+    --gutter-x: 20px;
+    --card-gap: 14px;
+  }
+}
+
+@media (min-width: 600px) {
+  :root {
+    --gutter-x: 24px;
+    --card-gap: 16px;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--ion-font-family);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.currency-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sb-shell {
+  min-height: 100dvh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  overflow: hidden;
+  position: relative;
+}
+
+.sb-scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-left: var(--gutter-x);
+  padding-right: var(--gutter-x);
+  padding-top: calc(12px + var(--safe-top));
+  padding-bottom: 104px;
+}
+
+.sb-scroll-area-no-fab {
+  padding-bottom: calc(88px + var(--safe-bottom));
+}
+
+.sb-container {
+  width: 100%;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.sb-narrow-container {
+  width: 100%;
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.sb-card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--card-gap);
+}
+
+@media (min-width: 600px) {
+  .sb-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sb-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  transition: transform 140ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.sb-card-press:active {
+  transform: scale(0.982);
+}
+
+.sb-btn {
+  min-height: 48px;
+  border-radius: var(--radius-btn);
+  font-weight: 700;
+  font-size: 0.875rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 150ms ease, background-color 150ms ease;
+}
+
+.sb-btn:active {
+  transform: scale(0.982);
+}
+
+.sb-btn-primary {
+  background-color: var(--ink-primary);
+  color: var(--bg-canvas);
+}
+
+.dark .sb-btn-primary {
+  background-color: var(--accent-primary);
+  color: #0E1117;
+}
+
+.sb-touch {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+}
+
+/* Animations */
+@keyframes sbScalePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sbSplashProgress {
+  0% {
+    width: 8%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes sbNavPop {
+  0% {
+    transform: scale(0.84) rotate(-6deg);
+  }
+  55% {
+    transform: scale(1.16) rotate(5deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes sbFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes sbSheetSpring {
+  0% {
+    opacity: 0;
+    transform: translateY(42px);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sbFadeSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sbShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes sbTopBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-scale-pop {
+  animation: sbScalePop 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-progress {
+  animation: sbSplashProgress 1100ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-nav-pop {
+  animation: sbNavPop 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-sheet-spring {
+  animation: sbSheetSpring 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-fade-slide {
+  animation: sbFadeSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sb-float {
+  animation: sbFloat 2.4s ease-in-out infinite;
+}
+
+.sb-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-muted) 25%,
+    var(--border-subtle) 50%,
+    var(--bg-surface-muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: sbShimmer 1.2s ease-in-out infinite;
+}
+
+.sb-top-loading-bar {
+  position: fixed;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 90;
+  overflow: hidden;
+  background-color: transparent;
+}
+
+.sb-top-loading-bar::after {
+  content: '';
+  display: block;
+  width: 55%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+  animation: sbTopBar 240ms linear infinite;
+}

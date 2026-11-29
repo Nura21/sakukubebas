@@ -35,3 +35,7 @@ yarn-error.log*
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# Local release/build archives
+/*.apk
+/*.zip

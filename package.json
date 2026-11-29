@@ -18,18 +18,28 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/android": "^8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/keyboard": "8.0.6",
+    "@capacitor/share": "^8.0.3",
     "@capacitor/status-bar": "8.0.4",
     "@ionic/react": "^9.0.0",
     "@ionic/react-router": "^9.0.0",
+    "@tailwindcss/vite": "^4.3.5",
     "ionicons": "^8.1.0",
+    "lucide-react": "^1.84.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-router": "^6.30.0",
-    "react-router-dom": "^6.30.0"
+    "react-router-dom": "^6.30.0",
+    "sql.js": "^1.17.0",
+    "tailwindcss": "^4.3.5",
+    "uuid": "^14.0.3",
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",
