@@ -1,0 +1,57 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build web assets & sync Capacitor iOS
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Build unsigned iOS app via Xcode
+        working-directory: ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package SakuBebas-unsigned.ipa
+        working-directory: ios/App
+        run: |
+          mkdir -p output/Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app output/Payload/
+          cd output
+          zip -r ../../SakuBebas-unsigned.ipa Payload
+
+      - name: Upload SakuBebas-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SakuBebas-iOS-IPA
+          path: ios/SakuBebas-unsigned.ipa
+          retention-days: 30
