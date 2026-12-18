@@ -42,7 +42,9 @@ jobs:
 
       - name: Build Android APKs (Debug & Release Unsigned)
         working-directory: android
-        run: ./gradlew assembleDebug assembleRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --no-daemon
 
       - name: Package Android APKs
         run: |
