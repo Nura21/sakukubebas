@@ -30,10 +30,10 @@ describe('Saku Bebas v3.0 End-to-End UI/UX Flows', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Lihat Preview & Terapkan' }));
     expect(await screen.findByText('Preview Kantong')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai Pakai' }));
 
-    // 3. Panduan Cepat 1..4
-    expect(await screen.findByText('Panduan Cepat • 1 / 4')).toBeInTheDocument();
+    // 3. Spotlight App Tour 1..4
+    expect(await screen.findByText('APP TOUR • 1 / 4')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lewati' }));
 
     // 4. Tab Kantong: Hero Card Emerald + expand/auto-collapse

@@ -599,8 +599,8 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </div>
       </div>
 
-      {/* Created by Nura Footer Pill (SS 10) */}
-      <div className="pt-1 flex justify-center">
+      {/* Divider & Created by Nura Footer Pill (SS 10) */}
+      <div className="pt-3 mt-1 border-t flex justify-center" style={{ borderColor: 'var(--border-subtle)' }}>
         <a
           href="https://www.linkedin.com/in/muhammad-irfansyahfalah/"
           target="_blank"
@@ -624,12 +624,9 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </a>
       </div>
 
-      {/* Modal: Pemasukan Bulanan */}
+      {/* SS 20: Modal Pemasukan Bulanan */}
       <BottomSheet open={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Pemasukan Bulanan">
         <form onSubmit={handleSaveIncome} className="space-y-4">
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            Acuan pemasukan utama untuk periode bulan ini. Isi Rp 0 bila penghasilan tidak tetap.
-          </p>
           <div
             className="rounded-2xl p-3.5 border flex items-center gap-1.5"
             style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
@@ -651,7 +648,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             disabled={busy}
             className="sb-btn sb-btn-primary w-full rounded-2xl disabled:opacity-50"
           >
-            Simpan Pemasukan
+            Simpan
           </button>
         </form>
       </BottomSheet>
@@ -672,11 +669,16 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         onDelete={handleDeletePocket}
       />
 
-      {/* SS 08: Ubah / Tambah Kantong */}
+      {/* SS 08 / SS 21: Ubah / Tambah Kantong */}
       <CategoryFormModal
         open={categoryFormOpen}
         periodId={period.id}
         initialCategory={editingCat}
+        maxAllocatable={Math.max(
+          0,
+          period.planned_income -
+            categories.reduce((sum, c) => sum + (editingCat && c.id === editingCat.id ? 0 : c.allocated_amount), 0),
+        )}
         onClose={() => setCategoryFormOpen(false)}
         onSaved={async (msg) => {
           setCategories(await budgetService.getAllCategoriesWithBudget(period.id));

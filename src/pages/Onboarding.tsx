@@ -434,9 +434,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted, fromSetting
                   <div key={item.source_pack_item_id ?? idx} className="sb-card p-3.5 flex items-center gap-3">
                     <div
                       className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: `${item.color_hex}18`, color: item.color_hex }}
+                      style={{ backgroundColor: item.color_hex }}
                     >
-                      <AppIcon name={item.icon} size={18} color={item.color_hex} />
+                      <AppIcon name={item.icon} size={18} color="#FFFFFF" />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -493,7 +493,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted, fromSetting
                 onClick={handleFinishStep3}
                 className="sb-btn sb-btn-primary w-full rounded-2xl disabled:opacity-50"
               >
-                {saving ? 'Menyimpan...' : isSettingsMode ? 'Terapkan Formula Anggaran' : 'Selesai & Mulai'}
+                {saving ? 'Menyimpan...' : isSettingsMode ? 'Terapkan Formula Anggaran' : 'Selesai & Mulai Pakai'}
               </button>
             </div>
           </div>

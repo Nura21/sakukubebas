@@ -1,4 +1,3 @@
-import { ChevronLeft } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 
 import type { NavStyle } from '../types/budget';
@@ -141,13 +140,13 @@ export const NavigationChrome: React.FC<NavigationChromeProps> = ({
             })}
           </div>
 
-          {/* Integrated + button flush with right capsule curve (hidden in Pengaturan) */}
+          {/* Integrated + button flush with right capsule curve (w: 58px per v3.1 Spec) */}
           {showAddButton && (
             <button
               type="button"
               aria-label="Tambah Transaksi"
               onClick={onQuickAdd}
-              className="ml-1.5 w-11 h-11 rounded-full flex items-center justify-center shrink-0 cursor-pointer sb-card-press shadow-sm"
+              className="ml-1.5 w-[58px] h-11 rounded-full flex items-center justify-center shrink-0 cursor-pointer sb-card-press shadow-sm"
               style={{
                 backgroundColor: 'var(--fab-bg)',
                 color: 'var(--fab-ink)',
@@ -192,20 +191,23 @@ export const NavigationChrome: React.FC<NavigationChromeProps> = ({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        {/* Right-edge pull/tap handle when collapsed */}
+        {/* Sleek 16x64px right-edge handle at top: 50% (no wide < arrow button per v3.1 Parity Spec) */}
         {!sideOpen && (
           <button
             type="button"
             aria-label="Buka Panel Navigasi"
             onClick={() => setSideOpen(true)}
-            className="w-6 h-16 rounded-l-2xl border border-r-0 flex items-center justify-center backdrop-blur-md cursor-pointer shadow-md transition-transform active:scale-95"
+            className="w-[16px] h-[64px] rounded-l-full border border-r-0 flex items-center justify-center backdrop-blur-md cursor-pointer shadow-sm transition-transform active:scale-95"
             style={{
               backgroundColor: 'var(--glass-bg)',
               borderColor: 'var(--glass-border)',
-              color: 'var(--ink-secondary)',
             }}
           >
-            <ChevronLeft size={14} />
+            <span
+              aria-hidden="true"
+              className="w-[3.5px] h-7 rounded-full"
+              style={{ backgroundColor: 'var(--ink-secondary)', opacity: 0.55 }}
+            />
           </button>
         )}
 

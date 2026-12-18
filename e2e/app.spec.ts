@@ -13,6 +13,8 @@ test('Saku Bebas v3.0 360x800 (Redmi 13C) visual & functional audit', async ({ p
   // 1. Wait for main Kantong tab with 6-month seeded demo data
   await expect(page.getByText('Sisa Uang Bulan Ini')).toBeVisible({ timeout: 8000 });
   await expect(page.getByText('Rp 2.000.000')).toBeVisible();
+  // v3.1 Parity: no + Tambah button in Kantong section header
+  await expect(page.getByRole('button', { name: '+ Tambah' })).toHaveCount(0);
 
   // No horizontal overflow at 360px baseline
   const hasOverflowKantong = await page.evaluate(

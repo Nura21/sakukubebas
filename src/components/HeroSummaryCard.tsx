@@ -52,20 +52,21 @@ export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({ dashboard, exp
 
   return (
     <section className="sb-hero-vault p-4.5">
-      {/* Subtle decorative vault watermark */}
+      {/* Very subtle money/vault watermark behind nominal/bar without obstructing % terpakai badge (v3.1 Spec) */}
       <svg
         aria-hidden="true"
-        width="124"
-        height="124"
-        viewBox="0 0 120 120"
-        className="pointer-events-none absolute -right-4 top-2 opacity-[0.08]"
+        width="136"
+        height="92"
+        viewBox="0 0 136 92"
+        className="pointer-events-none absolute right-2 bottom-2 opacity-[0.09]"
         fill="none"
         stroke="#FFFFFF"
-        strokeWidth="2.5"
+        strokeWidth="1.8"
       >
-        <circle cx="60" cy="60" r="46" />
-        <circle cx="60" cy="60" r="32" />
-        <path d="M60 36v48M48 50h24M48 70h24" />
+        <circle cx="88" cy="48" r="24" />
+        <path d="M88 34v28M80 42h16M80 54h16" />
+        <circle cx="122" cy="58" r="10" />
+        <circle cx="52" cy="64" r="7" />
       </svg>
 
       <div className="relative z-10">

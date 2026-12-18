@@ -5,6 +5,12 @@ const config: CapacitorConfig = {
   appName: 'Saku Bebas',
   webDir: 'dist',
   plugins: {
+    SplashScreen: {
+      backgroundColor: '#05241A',
+      launchShowDuration: 0,
+      launchAutoHide: true,
+      showSpinner: false,
+    },
     StatusBar: {
       overlaysWebView: false,
       style: 'LIGHT',

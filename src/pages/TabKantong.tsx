@@ -85,7 +85,7 @@ export const TabKantong: React.FC<TabKantongProps> = ({
       {/* INDEPENDENTLY SCROLLABLE POCKET LIST */}
       <main className={`sb-scroll-area sb-scroll-area-with-pinned ${navStyle === 'side' ? 'sb-scroll-area-side' : ''}`}>
         <div key={dashboard.period.id} className={`sb-container space-y-3 ${slideClass}`}>
-          {/* Section Header */}
+          {/* Section Header — Strictly without + Tambah button per v3.1 Parity Spec */}
           <div className="flex items-center justify-between pt-1">
             <h2
               className="text-[11px] font-extrabold tracking-wider uppercase"
@@ -93,14 +93,6 @@ export const TabKantong: React.FC<TabKantongProps> = ({
             >
               KANTONG ANGGARAN ({dashboard.categories.length})
             </h2>
-            <button
-              type="button"
-              onClick={openAddCategory}
-              className="text-xs font-bold cursor-pointer hover:opacity-80"
-              style={{ color: 'var(--status-savings)' }}
-            >
-              + Tambah
-            </button>
           </div>
 
           {dashboard.categories.length === 0 ? (
@@ -148,11 +140,16 @@ export const TabKantong: React.FC<TabKantongProps> = ({
         onDelete={handleDeleteCategory}
       />
 
-      {/* SS 08: Ubah / Tambah Kantong */}
+      {/* SS 08 / SS 21: Ubah / Tambah Kantong */}
       <CategoryFormModal
         open={categoryModalOpen}
         periodId={dashboard.period.id}
         initialCategory={editingCategory}
+        maxAllocatable={
+          editingCategory
+            ? dashboard.unallocated_amount + editingCategory.allocated_amount
+            : dashboard.unallocated_amount
+        }
         onClose={() => setCategoryModalOpen(false)}
         onSaved={(msg) => onRefresh(msg)}
       />

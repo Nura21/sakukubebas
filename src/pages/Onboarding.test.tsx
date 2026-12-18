@@ -53,7 +53,7 @@ describe('Onboarding & Formula Anggaran v3.0 Flows', () => {
 
     const firstCatInput = screen.getByLabelText('Nama kategori 1');
     fireEvent.change(firstCatInput, { target: { value: 'Dana Darurat & Emas' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai Pakai' }));
 
     await waitFor(() => {
       expect(onCompleted).toHaveBeenCalledWith(true);

@@ -40,21 +40,20 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build Android APKs (Debug & Release Unsigned)
+      - name: Build Android APK (Siap Install)
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --no-daemon
+          ./gradlew assembleDebug --no-daemon
 
-      - name: Package Android APKs
+      - name: Package SakuBebas.apk
         run: |
           mkdir -p artifacts-android
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts-android/SakuBebas-debug.apk
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk artifacts-android/SakuBebas-release-unsigned.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts-android/SakuBebas.apk
 
-      - name: Upload SakuBebas Android APK artifact
+      - name: Upload SakuBebas.apk artifact
         uses: actions/upload-artifact@v4
         with:
           name: SakuBebas-Android-APK
-          path: artifacts-android/*.apk
+          path: artifacts-android/SakuBebas.apk
           retention-days: 30

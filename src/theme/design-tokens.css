@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  /* Money-Vault Emerald Palette (v3.0) */
+  /* Money-Vault Emerald Palette (v3.1) */
+  --vault-deep: #05241A;
   --emerald-vault: #062C20;
-  --emerald-mid: #0B4331;
+  --emerald-mid: #0B3F2E;
   --surplus-green: #059669;
   --obsidian-ink: #181B24;
   --amber-guard: #D97706;
@@ -409,12 +410,26 @@ body,
   }
 }
 
+@keyframes sbCoinBounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-7px);
+  }
+}
+
 .animate-scale-pop {
-  animation: sbScalePop 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: sbScalePop 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-coin-bounce {
+  animation: sbCoinBounce 900ms ease-in-out infinite;
 }
 
 .animate-splash-progress {
-  animation: sbSplashProgress 1050ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: sbSplashProgress 1100ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .animate-nav-pop {

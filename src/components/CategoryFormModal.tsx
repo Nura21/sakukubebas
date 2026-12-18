@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 
 import { budgetService } from '../services/budgetService';
 import type { BucketNatureCode } from '../types/budget';
-import { formatNumberInput, parseRupiahInput } from '../utils/format';
+import { formatNumberInput, formatRupiah, parseRupiahInput } from '../utils/format';
 import { CATEGORY_COLORS, CATEGORY_ICON_KEYS, EXTRA_CUSTOM_ICONS } from '../utils/iconCatalog';
 import { BUCKET_NATURE_OPTIONS } from '../utils/natureStyles';
 
@@ -24,6 +24,7 @@ interface CategoryFormModalProps {
   open: boolean;
   periodId: string;
   initialCategory?: EditableCategoryData | null;
+  maxAllocatable?: number;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -33,9 +34,10 @@ const CUSTOM_EMOJIS = ['🎯', '🏠', '🚗', '🍜', '☕', '💊', '✈️', 
 const CategoryFormContent: React.FC<{
   periodId: string;
   initialCategory?: EditableCategoryData | null;
+  maxAllocatable?: number;
   onClose: () => void;
   onSaved: (message: string) => void;
-}> = ({ periodId, initialCategory, onClose, onSaved }) => {
+}> = ({ periodId, initialCategory, maxAllocatable, onClose, onSaved }) => {
   const [name, setName] = useState(initialCategory?.name ?? '');
   const [allocatedAmount, setAllocatedAmount] = useState(initialCategory?.allocated_amount ?? 0);
   const [natureCode, setNatureCode] = useState<BucketNatureCode | ''>(initialCategory?.bucket_nature_code ?? '');
@@ -86,7 +88,7 @@ const CategoryFormContent: React.FC<{
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Mis. Tabungan & Investasi"
+          placeholder="Mis. Service Motor, Kopi, Bantu Orang Tua"
           className="w-full text-[13.5px] font-bold px-3.5 py-3 rounded-2xl border outline-none"
           style={{
             backgroundColor: 'var(--bg-canvas)',
@@ -130,10 +132,17 @@ const CategoryFormContent: React.FC<{
             color: 'var(--ink-primary)',
           }}
         />
-        {isAllocationLocked && (
+        {isAllocationLocked ? (
           <p className="text-[11px] leading-snug font-medium" style={{ color: 'var(--status-warning)' }}>
             Hapus dulu {linkedTxCount} transaksi di menu Transaksi agar saldo kembali sebelum mengubah alokasi.
           </p>
+        ) : (
+          maxAllocatable !== undefined && (
+            <p className="text-[11px] leading-snug font-medium" style={{ color: 'var(--ink-secondary)' }}>
+              Maksimal sesuai sisa pemasukan tersedia:{' '}
+              <strong className="currency-num">{formatRupiah(Math.max(0, maxAllocatable))}</strong>
+            </p>
+          )
         )}
       </div>
 
@@ -297,7 +306,7 @@ const CategoryFormContent: React.FC<{
           disabled={saving}
           className="sb-btn sb-btn-primary flex-1 h-12 rounded-2xl disabled:opacity-50"
         >
-          {saving ? 'Menyimpan...' : 'Simpan'}
+          {saving ? 'Menyimpan...' : initialCategory ? 'Simpan' : 'Buat Kantong'}
         </button>
       </div>
     </form>
@@ -308,16 +317,18 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({
   open,
   periodId,
   initialCategory,
+  maxAllocatable,
   onClose,
   onSaved,
 }) => {
   return (
-    <BottomSheet open={open} onClose={onClose} title={initialCategory ? 'Ubah Kantong' : 'Tambah Kantong Baru'}>
+    <BottomSheet open={open} onClose={onClose} title={initialCategory ? 'Ubah Kantong' : 'Tambah Kantong'}>
       {open && (
         <CategoryFormContent
           key={initialCategory?.id ?? 'new'}
           periodId={periodId}
           initialCategory={initialCategory}
+          maxAllocatable={maxAllocatable}
           onClose={onClose}
           onSaved={onSaved}
         />

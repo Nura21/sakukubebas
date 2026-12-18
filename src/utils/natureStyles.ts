@@ -40,7 +40,7 @@ export const BUCKET_NATURE_META: Record<BucketNatureCode, NatureStyleMeta> = {
 };
 
 export const BUCKET_NATURE_OPTIONS: { value: BucketNatureCode | ''; label: string }[] = [
-  { value: '', label: 'Bebas / Tanpa Sifat Pos' },
+  { value: '', label: 'Bebas / Tidak diklasifikasi' },
   { value: 'NEEDS', label: BUCKET_NATURE_META.NEEDS.label },
   { value: 'SAVINGS', label: BUCKET_NATURE_META.SAVINGS.label },
   { value: 'WANTS', label: BUCKET_NATURE_META.WANTS.label },
