@@ -1,17 +1,20 @@
-# SakuBebas — Atur uang, tanpa kaku
+# Saku Bebas — Atur uang, tanpa kaku (v3.0)
 
-Aplikasi manajemen anggaran pribadi **Offline-First** berbasis **Ionic React + TypeScript + Tailwind CSS + Capacitor + SQLite (11 tabel)** yang dirancang mobile-first (baseline 360 dp Xiaomi Redmi 13C) dengan dukungan Web PWA dan Android Native.
+Aplikasi manajemen anggaran pribadi **Offline-First** (*Data Locked*) berbasis **Ionic React + TypeScript + Tailwind CSS + Capacitor + SQLite** yang dirancang mobile-first (baseline `360×800 dp` Xiaomi Redmi 13C) dengan tema **Money-Vault Emerald** (Light & Dark Mode) serta dukungan Web PWA dan Android/iOS Native.
 
-## Fitur Utama
+## Fitur Utama (Visual Spec v3.0)
 
-- **Onboarding 3 Langkah Berbasis Riset**: Plafon bulanan (siklus tetap 1–31 + opsi penghasilan tidak tetap), 3 Starter Pack (*50/30/20 Warren & Tyagi*, *Pay-Yourself-First OJK 40/30/20/10*, dan *Custom Mental Budgeting*), modal info riset `(i)`, serta edit inline sebelum mulai.
-- **Tab Kantong**: Hero Summary Card dengan mood dompet dinamis, 4 state kartu visual (*Target tercapai* emerald, *Normal*, *Warning ≥80%*, *Over-budget* + tombol **Tutup Selisih / Reallocate**), *Guided Empty State*, dan **Salin Bulan Baru 1-Klik**.
-- **Catat Cepat (`+`)**: Pengeluaran dengan *quick chips*, **Tambah Kategori Inline**, **Pemasukan / Bonus** tanpa mengubah plafon kantong, serta **Tag Bebas (`#`)**.
-- **Tab Laporan & Export Excel**:
-  - **Ringkasan**: Arus Kas Aktual, grafik Donat SVG per Sifat Pos, dan Log Geser Jatah (*Reallocate*).
-  - **Riwayat**: Pencarian, filter tipe & Tag `#`, serta *Soft-Delete* dengan **Undo Toast 4,2 detik**.
-  - **Export Excel (`.xlsx`)**: Mengekspor laporan bulan aktif ke 3 sheet berwarna (*Ringkasan*, *Riwayat Transaksi*, *Log Geser Jatah*) 100% offline.
-- **Tab Pengaturan Minimalis**: Plafon Bulanan, Kantong & Arsip (*soft-archive*), Starter Pack, Mode Gelap/Terang, Backup & Restore JSON (`schema_version: 1`), Data Dummy & Reset, serta Panduan Aplikasi (*App Tour* 4 langkah).
+- **Foundation & Design Tokens**: Tema *Money-Vault Emerald* (`#062C20` / `#0B4331` / `#059669` / `#181B24` / `#F7F8FA` Light / `#0B0E14` Dark), tipografi `Inter` dengan `tabular-nums`, ikon baku Kantong serut `$` & Transaksi receipt `$`, serta animasi mikro 60fps.
+- **Onboarding & Formula Anggaran**: Input Pemasukan Bulanan + chip cepat (`5 jt` – `15 jt`), 3 template berbasis riset (*Seimbang 50/30/20*, *Prioritas Tabungan & Cicilan OJK 40/30/20/10*, *Custom*), modal info riset `(i)`, serta tombol batal aman `← Pengaturan` saat dibuka dari Pengaturan.
+- **Tab Kantong**: Header bulan + Hero Card *Sisa Uang Bulan Ini* tersemat (*pinned*) dengan rincian dropdown 2 kartu kaca (*Terpakai* & *Pemasukan Bulanan*, *auto-collapse* saat pindah tab/bulan), tanpa *Kantong Kosong* & tanpa *Geser Saldo*.
+- **Aturan Akuntansi Ketat**:
+  - **Alur Sisa Uang**: `Total Tersisa = (Pemasukan Bulanan + Pemasukan Tambahan) - Total Pengeluaran`.
+  - **Anti-Saldo-Minus**: Pengeluaran melebihi sisa kantong diblokir; kantong tersisa `Rp 0` otomatis dikecualikan dari dropdown.
+  - **Kunci Berbasis Transaksi**: Hapus kantong dan ubah input `Dialokasikan (Rp)` terkunci otomatis selama kantong masih memiliki transaksi aktif.
+  - **Hapus Data FIFO (3 Bulan)**: Menghapus tepat 3 bulan terlama sebelum bulan aktif dengan konfirmasi eksplisit sambil melindungi bulan aktif.
+- **Tab Transaksi**: Pencarian *real-time* tanpa kedip/animasi ulang, filter per kantong dengan *auto-reset* saat buka tab/ganti bulan, lompat terfilter dari *Detail Kantong*, animasi *pop* item baru/Undo, dan *slide-out* hapus + Undo Toast.
+- **3 Gaya Navigasi**: **Klasik (Standar)**, **Floating Glass** (kapsul kaca melayang + tombol `+` menyatu), dan **Side Edge** (panel tarik kanan + tombol `+` menyatu, tutup otomatis).
+- **Pengaturan 1-Layar & Sub-Halaman**: Pengaturan ringkas (Pemasukan Bulanan, Formula Anggaran, Kantong, Laporan, Aplikasi & Data) + *Data Locked*, serta **Laporan & Analisis Keuangan** (Peta Penggunaan Uang tepat 100%, Skor Kesehatan Keuangan, Tren Pengeluaran 6 Bulan interaktif, dan **Ekspor 3 Format**: **ExcelJS `.xlsx`**, **PDF A4 Portrait**, dan **CSV UTF-8 BOM**).
 
 ## Menjalankan Proyek
 
@@ -22,7 +25,7 @@ npm install --legacy-peer-deps
 # Jalankan dev server Web/PWA
 npm run dev
 
-# Lint, Type-check & Unit/UI Tests (28 test)
+# Lint, Type-check & Unit/UI Tests
 npm run lint
 npm run test:unit
 
@@ -33,4 +36,4 @@ npx cap sync android
 
 ---
 
-Developed by [Nura](https://www.linkedin.com/in/muhammad-irfansyahfalah/)
+Created by [Nura (Muhammad Irfansyahfalah)](https://www.linkedin.com/in/muhammad-irfansyahfalah/)

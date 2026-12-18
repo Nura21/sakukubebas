@@ -31,6 +31,7 @@
     "@ionic/react": "^9.0.0",
     "@ionic/react-router": "^9.0.0",
     "@tailwindcss/vite": "^4.3.5",
+    "exceljs": "^4.4.0",
     "ionicons": "^8.1.0",
     "lucide-react": "^1.84.0",
     "react": "19.0.0",

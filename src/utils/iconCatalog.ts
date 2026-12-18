@@ -13,21 +13,38 @@ export const CATEGORY_ICON_KEYS = [
   'gift',
 ] as const;
 
-export type CategoryIconKey = (typeof CATEGORY_ICON_KEYS)[number];
+export const EXTRA_CUSTOM_ICONS = [
+  'graduation',
+  'plane',
+  'music',
+  'stethoscope',
+  'smartphone',
+  'zap',
+  'dumbbell',
+  'book',
+  'baby',
+  'wrench',
+  'shirt',
+  'pet',
+] as const;
+
+export type CategoryIconKey = (typeof CATEGORY_ICON_KEYS)[number] | (typeof EXTRA_CUSTOM_ICONS)[number];
 
 export const SYSTEM_ICON_KEYS = [
+  'pouch',
+  'receipt-dollar',
   'wallet',
   'pie-chart',
   'sliders',
   'plus',
   'cal-plus',
-  'reallocate',
   'shield',
   'sparkles',
   'compass',
   'lightbulb',
   'info',
   'download',
+  'lock',
 ] as const;
 
 export type SystemIconKey = (typeof SYSTEM_ICON_KEYS)[number];

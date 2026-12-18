@@ -11,26 +11,26 @@ interface AppTourProps {
 const TOUR_STEPS = [
   {
     step: 1,
-    title: '1. Kantong Anggaran Fleksibel',
-    body: 'Semua nama, jatah, dan urutan kategori di sini bebas kamu ubah kapan saja sesuai gaya hidupmu.',
+    title: '1. Kantong Anggaran & Hero Card',
+    body: 'Pantau Sisa Uang Bulan Ini di Hero Card emerald. Ketuk kartu kantong untuk melihat detail, ubah alokasi, atau lompat ke transaksinya.',
     position: 'top',
   },
   {
     step: 2,
-    title: '2. Catat Cepat (+)',
-    body: 'Ketuk tombol + di kanan bawah untuk mencatat pengeluaran dalam 3 detik, tambah kategori inline, atau catat bonus/freelance.',
+    title: '2. Tambah Transaksi Cepat (+)',
+    body: 'Ketuk tombol + untuk mencatat pengeluaran (dengan proteksi anti-saldo-minus) atau pemasukan tambahan yang otomatis menambah Sisa Uang.',
     position: 'bottom-fab',
   },
   {
     step: 3,
-    title: '3. Tab Laporan & Tag (#)',
-    body: 'Pantau Arus Kas Aktual, grafik Donat Sifat Pos, log Geser Jatah, dan filter riwayat transaksi lintas kategori pakai Tag bebas (#).',
+    title: '3. Tab Transaksi & Pencarian',
+    body: 'Cari riwayat transaksi secara real-time, filter per kantong, dan hapus transaksi dengan Undo Toast aman.',
     position: 'bottom-nav',
   },
   {
     step: 4,
-    title: '4. Tab Pengaturan',
-    body: 'Ubah plafon bulanan, kelola arsip kategori, aktifkan Mode Gelap, Backup/Restore JSON, atau putar ulang panduan ini kapan saja.',
+    title: '4. Pengaturan, Laporan & Gaya Navigasi',
+    body: 'Akses Laporan lengkap (Peta Uang, Skor Kesehatan, Tren 6 Bulan, Ekspor Excel/PDF/CSV), ganti Gaya Navigasi (Klasik, Floating Glass, Side Edge), dan kelola data lokal.',
     position: 'bottom-nav',
   },
 ] as const;
@@ -50,28 +50,28 @@ export const AppTour: React.FC<AppTourProps> = ({ open, step, onStepChange, onFi
   return createPortal(
     <div
       className={`fixed inset-0 z-[85] flex justify-center px-4 ${alignClass}`}
-      style={{ backgroundColor: 'rgba(14, 17, 23, 0.72)' }}
+      style={{ backgroundColor: 'rgba(11, 14, 20, 0.72)' }}
       role="dialog"
       aria-modal="true"
-      aria-label="Panduan Aplikasi SakuBebas"
+      aria-label="Panduan Penggunaan Saku Bebas"
     >
       <div
-        className="w-full max-w-[360px] rounded-2xl p-4 shadow-2xl border animate-fade-slide"
+        className="w-full max-w-[360px] rounded-[22px] p-4 shadow-2xl border animate-fade-slide"
         style={{
           backgroundColor: 'var(--bg-surface)',
           color: 'var(--ink-primary)',
-          borderColor: 'var(--accent-primary)',
+          borderColor: 'var(--status-savings)',
         }}
       >
         <div className="flex items-center justify-between gap-2 mb-2.5">
           <span
             className="text-[11px] font-bold px-2.5 py-1 rounded-full"
             style={{
-              backgroundColor: 'var(--accent-soft)',
-              color: 'var(--accent-primary)',
+              backgroundColor: 'var(--status-savings-soft)',
+              color: 'var(--status-savings)',
             }}
           >
-            App Tour • {current.step} / 4
+            Panduan Cepat • {current.step} / 4
           </span>
           <button
             type="button"
@@ -88,7 +88,6 @@ export const AppTour: React.FC<AppTourProps> = ({ open, step, onStepChange, onFi
           {current.body}
         </p>
 
-        {/* Step dots */}
         <div className="flex items-center gap-1.5 mt-3.5">
           {[1, 2, 3, 4].map((dot) => (
             <span
@@ -96,7 +95,7 @@ export const AppTour: React.FC<AppTourProps> = ({ open, step, onStepChange, onFi
               className="h-1.5 rounded-full transition-all"
               style={{
                 width: dot === current.step ? '18px' : '6px',
-                backgroundColor: dot === current.step ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                backgroundColor: dot === current.step ? 'var(--status-savings)' : 'var(--border-subtle)',
               }}
             />
           ))}
@@ -119,8 +118,8 @@ export const AppTour: React.FC<AppTourProps> = ({ open, step, onStepChange, onFi
               onClick={() => onStepChange(current.step + 1)}
               className="text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
               style={{
-                backgroundColor: 'var(--ink-primary)',
-                color: 'var(--bg-canvas)',
+                backgroundColor: 'var(--cta-bg)',
+                color: 'var(--cta-ink)',
               }}
             >
               Lanjut
@@ -131,7 +130,7 @@ export const AppTour: React.FC<AppTourProps> = ({ open, step, onStepChange, onFi
               onClick={onFinish}
               className="text-xs font-bold px-4 py-2 rounded-xl cursor-pointer"
               style={{
-                backgroundColor: 'var(--accent-primary)',
+                backgroundColor: 'var(--status-savings)',
                 color: '#FFFFFF',
               }}
             >

@@ -2,13 +2,13 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'id.sakubebas.app',
-  appName: 'SakuBebas',
+  appName: 'Saku Bebas',
   webDir: 'dist',
   plugins: {
     StatusBar: {
       overlaysWebView: false,
       style: 'LIGHT',
-      backgroundColor: '#FAF9F6',
+      backgroundColor: '#F7F8FA',
     },
     CapacitorSQLite: {
       iosDatabaseLocation: 'Library/CapacitorDatabase',

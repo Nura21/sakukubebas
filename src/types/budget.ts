@@ -1,5 +1,9 @@
 export type BucketNatureCode = 'NEEDS' | 'SAVINGS' | 'WANTS' | 'SOCIAL';
 
+export type NavStyle = 'classic' | 'floating' | 'side';
+
+export type ExportFormat = 'excel' | 'pdf' | 'csv';
+
 export interface BucketNature {
   code: BucketNatureCode;
   label: string;
@@ -127,6 +131,7 @@ export interface CategoryDashboardItem {
   total_spent: number;
   remaining_balance: number;
   percent_used: number;
+  linked_tx_count: number;
   status: CategoryCardStatus;
   sort_order: number;
 }
@@ -136,6 +141,9 @@ export interface PeriodDashboard {
   total_allocated: number;
   total_effective_budget: number;
   total_spent: number;
+  extra_income: number;
+  total_income: number;
+  /** Sisa Uang Bulan Ini = (Pemasukan Bulanan + Pemasukan Tambahan) - Total Pengeluaran */
   remaining_budget: number;
   unallocated_amount: number;
   used_percent: number;
@@ -146,6 +154,7 @@ export interface PeriodDashboard {
 export interface CategoryWithBudget extends Category {
   allocated_amount: number;
   bucket_nature_label: string | null;
+  linked_tx_count: number;
 }
 
 export interface TransactionListItem extends TransactionRecord {
@@ -160,6 +169,8 @@ export interface ActualCashflow {
   extra_income: number;
   total_income: number;
   total_expense: number;
+  expense_count: number;
+  income_count: number;
   net_balance: number;
 }
 
@@ -171,9 +182,51 @@ export interface NatureBreakdownItem {
   percent: number;
 }
 
-export interface ReallocationLogItem extends BudgetReallocationRecord {
-  from_category_name: string;
-  to_category_name: string;
+export interface MonthlyTrendItem {
+  period_id: string;
+  period_key: string;
+  short_label: string;
+  display_label: string;
+  total_expense: number;
+  total_income: number;
+  is_active: boolean;
+}
+
+export type HealthStatusLabel = 'Sehat' | 'Cukup' | 'Perhatian' | 'Kritis';
+
+export interface FinancialAnalysis {
+  score: number;
+  status: HealthStatusLabel;
+  savings_amount: number;
+  savings_ratio: number;
+  remaining_ratio: number;
+  safe_pockets_count: number;
+  total_pockets_count: number;
+  daily_average: number;
+  days_in_month: number;
+  vs_last_month_percent: number | null;
+  vs_last_month_diff: number | null;
+  prev_month_label: string | null;
+  top_category_name: string | null;
+  top_category_amount: number;
+  top_category_percent: number;
+  summary_text: string;
+  insights: string[];
+  trend_6_months: MonthlyTrendItem[];
+}
+
+export interface FifoDeletePreview {
+  targetPeriods: BudgetPeriod[];
+  remainingOtherCount: number;
+  activePeriod: BudgetPeriod;
+}
+
+export interface ReportSnapshot {
+  dashboard: PeriodDashboard;
+  cashflow: ActualCashflow;
+  breakdown: NatureBreakdownItem[];
+  analysis: FinancialAnalysis;
+  transactions: TransactionListItem[];
 }
 
 export interface BackupPayloadV1 {

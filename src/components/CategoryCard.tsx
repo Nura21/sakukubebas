@@ -1,5 +1,5 @@
-import { ArrowRight } from 'lucide-react';
-import React from 'react';
+import { ChevronRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 
 import type { CategoryDashboardItem } from '../types/budget';
 import { formatRupiah } from '../utils/format';
@@ -9,54 +9,57 @@ import { AppIcon } from './AppIcons';
 
 interface CategoryCardProps {
   category: CategoryDashboardItem;
-  onEdit: (category: CategoryDashboardItem) => void;
-  onReallocate: (category: CategoryDashboardItem) => void;
+  index?: number;
+  animateStagger?: boolean;
+  onOpenDetail: (category: CategoryDashboardItem) => void;
 }
 
-export const CategoryCard: React.FC<CategoryCardProps> = ({ category, onEdit, onReallocate }) => {
-  const isSavingsComplete = category.status === 'savings_complete';
-  const isOver = category.status === 'over';
-  const isWarning = category.status === 'warning';
+export const CategoryCard: React.FC<CategoryCardProps> = ({
+  category,
+  index = 0,
+  animateStagger = true,
+  onOpenDetail,
+}) => {
+  const [barReady, setBarReady] = useState(false);
 
-  const barColor = isSavingsComplete
-    ? 'var(--status-savings)'
-    : isOver
-      ? 'var(--status-over)'
-      : isWarning
-        ? 'var(--status-warning)'
-        : category.color_hex;
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setBarReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, [category.id, category.percent_used]);
 
-  const barWidth = Math.min(100, Math.max(0, category.percent_used));
+  const barWidth = barReady ? Math.min(100, Math.max(0, category.percent_used)) : 0;
   const natureStyle = category.bucket_nature_code ? BUCKET_NATURE_META[category.bucket_nature_code] : null;
 
   return (
     <article
-      onClick={() => onEdit(category)}
+      onClick={() => onOpenDetail(category)}
       role="button"
       tabIndex={0}
-      aria-label={`Edit kategori ${category.name}`}
+      aria-label={`Detail kantong ${category.name}`}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onEdit(category);
+          onOpenDetail(category);
         }
       }}
-      className="sb-card sb-card-press p-4 cursor-pointer"
+      className={`sb-card sb-card-press p-4 cursor-pointer ${animateStagger ? 'animate-stagger' : ''}`}
       style={{
-        borderColor: isOver ? 'var(--status-over)' : 'var(--border-subtle)',
-        boxShadow: isOver ? '0 0 0 1px rgba(225, 29, 72, 0.14)' : 'none',
+        animationDelay: animateStagger ? `${Math.min(index, 10) * 42}ms` : undefined,
       }}
     >
-      <div className="flex items-start justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: category.color_hex }}
+            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: `${category.color_hex}18`, color: category.color_hex }}
           >
-            <AppIcon name={category.icon} size={18} color="#FFFFFF" />
+            <AppIcon name={category.icon} size={18} color={category.color_hex} />
           </div>
+
           <div className="min-w-0 flex-1">
-            <h3 className="text-[14px] font-bold truncate">{category.name}</h3>
+            <h3 className="text-[13.5px] font-bold truncate leading-snug" style={{ color: 'var(--ink-primary)' }}>
+              {category.name}
+            </h3>
             {category.bucket_nature_label && natureStyle && (
               <span
                 className="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full"
@@ -68,73 +71,42 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({ category, onEdit, on
           </div>
         </div>
 
-        <div className="text-right shrink-0">
-          <div
-            className="currency-num text-[14px] font-extrabold"
-            style={{ color: isOver ? 'var(--status-over)' : 'var(--ink-primary)' }}
-          >
-            {formatRupiah(category.remaining_balance)}
+        <div className="flex items-center gap-1 shrink-0">
+          <div className="text-right">
+            <div
+              className="currency-num text-[14px] font-extrabold leading-snug"
+              style={{ color: 'var(--ink-primary)' }}
+            >
+              {formatRupiah(category.remaining_balance)}
+            </div>
+            <div className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+              Tersisa
+            </div>
           </div>
-          <div
-            className="text-[11px] font-semibold inline-flex items-center gap-1 justify-end"
-            style={{
-              color: isSavingsComplete
-                ? 'var(--status-savings)'
-                : isOver
-                  ? 'var(--status-over)'
-                  : 'var(--ink-secondary)',
-            }}
-          >
-            <span aria-hidden="true">{isSavingsComplete ? '🎉' : isOver ? '😅' : isWarning ? '👀' : ''}</span>
-            <span>{isSavingsComplete ? 'Target tercapai' : isOver ? 'Lewat batas' : 'Tersisa'}</span>
-          </div>
+          <ChevronRight size={15} style={{ color: 'var(--ink-secondary)', opacity: 0.6 }} />
         </div>
       </div>
 
+      {/* Progress bar */}
       <div
-        className="mt-3.5 h-1.5 w-full rounded-full overflow-hidden"
+        className="mt-3.5 h-[6px] w-full rounded-full overflow-hidden"
         style={{ backgroundColor: 'var(--bg-surface-muted)' }}
       >
         <div
-          className="h-full rounded-full transition-all duration-300"
-          style={{ width: `${barWidth}%`, backgroundColor: barColor }}
+          className="h-full rounded-full sb-progress-fill"
+          style={{ width: `${barWidth}%`, backgroundColor: category.color_hex }}
         />
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <span className="currency-num text-[11px] font-medium truncate" style={{ color: 'var(--ink-secondary)' }}>
-          Terpakai {formatRupiah(category.total_spent)} / {formatRupiah(category.effective_budget).replace(/^Rp /, '')}
+      {/* Bottom metrics: Terpakai vs Dialokasikan */}
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[10.5px] font-semibold">
+        <span className="currency-num truncate" style={{ color: 'var(--ink-secondary)' }}>
+          Terpakai <strong style={{ color: 'var(--ink-primary)' }}>{formatRupiah(category.total_spent)}</strong>
         </span>
-
-        {isOver ? (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onReallocate(category);
-            }}
-            className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full shrink-0 cursor-pointer"
-            style={{
-              backgroundColor: 'var(--status-over-soft)',
-              color: 'var(--status-over)',
-            }}
-          >
-            Tutup Selisih <ArrowRight size={12} />
-          </button>
-        ) : (
-          <span
-            className="currency-num text-[11px] font-bold shrink-0"
-            style={{
-              color: isWarning
-                ? 'var(--status-warning)'
-                : isSavingsComplete
-                  ? 'var(--status-savings)'
-                  : 'var(--ink-secondary)',
-            }}
-          >
-            {category.percent_used}%
-          </span>
-        )}
+        <span className="currency-num shrink-0" style={{ color: 'var(--ink-secondary)' }}>
+          Dialokasikan{' '}
+          <strong style={{ color: 'var(--ink-primary)' }}>{formatRupiah(category.allocated_amount)}</strong>
+        </span>
       </div>
     </article>
   );

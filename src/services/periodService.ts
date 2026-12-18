@@ -5,6 +5,7 @@ import type {
   AppSettingRecord,
   BucketNature,
   BudgetPeriod,
+  FifoDeletePreview,
   OnboardingDraftItem,
   StarterPack,
   StarterPackItem,
@@ -103,7 +104,7 @@ export const periodService = {
 
   async getAllPeriods(): Promise<BudgetPeriod[]> {
     const db = await getDatabase();
-    return db.query<BudgetPeriod>('SELECT * FROM budget_periods ORDER BY period_key DESC');
+    return db.query<BudgetPeriod>('SELECT * FROM budget_periods ORDER BY period_key ASC');
   },
 
   async getActivePeriod(): Promise<BudgetPeriod | null> {
@@ -139,7 +140,7 @@ export const periodService = {
     const db = await getDatabase();
     const packs = await this.getStarterPacks();
     const pack = packs.find((p) => p.id === params.starterPackId);
-    if (!pack) throw new Error('Starter pack tidak ditemukan');
+    if (!pack) throw new Error('Formula anggaran tidak ditemukan');
 
     const periods = await db.query<BudgetPeriod>('SELECT * FROM budget_periods WHERE id = ?', [params.periodId]);
     const period = periods[0];
@@ -152,8 +153,12 @@ export const periodService = {
       ]);
 
       if (params.replaceExisting) {
+        // Archive previous categories for this period safely without deleting transaction history
         await db.run(
-          `UPDATE categories SET is_archived = 1, updated_at = datetime('now') WHERE is_archived = 0 AND deleted_at IS NULL`,
+          `UPDATE categories SET is_archived = 1, updated_at = datetime('now')
+           WHERE id IN (SELECT category_id FROM category_budgets WHERE period_id = ?)
+             AND deleted_at IS NULL`,
+          [params.periodId],
         );
       }
 
@@ -262,5 +267,50 @@ export const periodService = {
 
     const created = await db.query<BudgetPeriod>('SELECT * FROM budget_periods WHERE id = ?', [targetPeriodId]);
     return created[0];
+  },
+
+  /**
+   * Hapus Data FIFO (v3.0 Spec Page 9 & 10):
+   * Returns up to 3 oldest periods strictly before activePeriodId. Active period is always protected.
+   */
+  async getFifoDeletePreview(activePeriodId: string, maxCount = 3): Promise<FifoDeletePreview> {
+    const db = await getDatabase();
+    const allPeriods = await db.query<BudgetPeriod>('SELECT * FROM budget_periods ORDER BY period_key ASC');
+    const activePeriod = allPeriods.find((p) => p.id === activePeriodId);
+    if (!activePeriod) throw new Error('Periode aktif tidak ditemukan');
+
+    const olderPeriods = allPeriods.filter((p) => p.period_key < activePeriod.period_key);
+    const targetPeriods = olderPeriods.slice(0, maxCount);
+    const remainingOtherCount = allPeriods.length - 1 - targetPeriods.length;
+
+    return {
+      targetPeriods,
+      remainingOtherCount: Math.max(0, remainingOtherCount),
+      activePeriod,
+    };
+  },
+
+  async deleteFifoOldestMonths(activePeriodId: string, maxCount = 3): Promise<BudgetPeriod[]> {
+    const preview = await this.getFifoDeletePreview(activePeriodId, maxCount);
+    if (preview.targetPeriods.length === 0) {
+      throw new Error('Tidak ada data bulan lama sebelum bulan aktif untuk dihapus');
+    }
+
+    const db = await getDatabase();
+    const ids = preview.targetPeriods.map((p) => p.id);
+    const placeholders = ids.map(() => '?').join(',');
+
+    await db.transaction(async () => {
+      await db.run(
+        `DELETE FROM transaction_tags WHERE transaction_id IN (SELECT id FROM transactions WHERE period_id IN (${placeholders}))`,
+        ids,
+      );
+      await db.run(`DELETE FROM budget_reallocations WHERE period_id IN (${placeholders})`, ids);
+      await db.run(`DELETE FROM transactions WHERE period_id IN (${placeholders})`, ids);
+      await db.run(`DELETE FROM category_budgets WHERE period_id IN (${placeholders})`, ids);
+      await db.run(`DELETE FROM budget_periods WHERE id IN (${placeholders})`, ids);
+    });
+
+    return preview.targetPeriods;
   },
 };

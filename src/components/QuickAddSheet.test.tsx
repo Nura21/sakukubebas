@@ -6,7 +6,7 @@ import { budgetService } from '../services/budgetService';
 
 import { QuickAddSheet } from './QuickAddSheet';
 
-describe('QuickAddSheet UI/UX interactions', () => {
+describe('QuickAddSheet v3.0 (Tambah Transaksi & Anti-Saldo-Minus)', () => {
   let periodId = '';
 
   beforeEach(async () => {
@@ -18,9 +18,10 @@ describe('QuickAddSheet UI/UX interactions', () => {
     periodId = period.id;
   });
 
-  it('accumulates quick chips, creates an inline category + custom tag, and saves expense', async () => {
+  it('accumulates quick chips, creates an inline pocket, enforces anti-saldo-minus, and saves expense', async () => {
     const onClose = vi.fn();
     const onSaved = vi.fn();
+    const onErrorToast = vi.fn();
 
     render(
       <QuickAddSheet
@@ -31,6 +32,7 @@ describe('QuickAddSheet UI/UX interactions', () => {
         categories={[]}
         onClose={onClose}
         onSaved={onSaved}
+        onErrorToast={onErrorToast}
       />,
     );
 
@@ -39,59 +41,56 @@ describe('QuickAddSheet UI/UX interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: '+50rb' }));
     expect(screen.getByLabelText('NOMINAL')).toHaveValue('65.000');
 
-    // Create category inline without losing entered nominal
-    fireEvent.click(screen.getByRole('button', { name: '+ Kategori Baru' }));
-    fireEvent.change(screen.getByPlaceholderText('Nama (mis. Hobi)'), {
+    // Create pocket inline without losing entered nominal
+    fireEvent.click(screen.getByRole('button', { name: '+ Kantong Baru' }));
+    fireEvent.change(screen.getByPlaceholderText('Nama kantong (mis. Hobi)'), {
       target: { value: 'Hobi Sepeda' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Jatah Rp (mis. 500.000)'), {
-      target: { value: '500000' },
+    fireEvent.change(screen.getByPlaceholderText('Alokasi Rp (mis. 500.000)'), {
+      target: { value: '50000' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Buat & Pilih/i }));
 
-    expect(await screen.findByRole('button', { name: 'Hobi Sepeda' })).toBeInTheDocument();
+    expect(await screen.findByText(/Tersisa:/i)).toBeInTheDocument();
 
-    // Add custom tag inline
-    fireEvent.click(screen.getByRole('button', { name: 'Tag' }));
-    fireEvent.change(screen.getByPlaceholderText(/Nama tag baru/i), {
-      target: { value: 'Gowes Pagi' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Tambah' }));
-    expect(await screen.findByRole('button', { name: '#gowes-pagi' })).toBeInTheDocument();
+    // Anti-saldo-minus: 65.000 > 50.000 must be rejected with clear remaining balance message
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Transaksi' }));
+    expect(onErrorToast).toHaveBeenCalledWith(expect.stringMatching(/Tersisa Rp 50\.000/i));
+    expect(onSaved).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByPlaceholderText('Catatan singkat (opsional)'), {
+    // Lower nominal to 45.000 -> succeeds cleanly
+    fireEvent.change(screen.getByLabelText('NOMINAL'), { target: { value: '45000' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Makan siang/i), {
       target: { value: 'Ganti ban dalam' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Transaksi' }));
 
     await waitFor(() => {
-      expect(onSaved).toHaveBeenCalledWith('Pengeluaran Rp 65.000 tersimpan');
+      expect(onSaved).toHaveBeenCalledWith('Pengeluaran Rp 45.000 tersimpan', expect.any(String));
       expect(onClose).toHaveBeenCalled();
     });
 
-    const txs = await budgetService.queryTransactions(periodId, { tag: 'gowes-pagi' });
+    const txs = await budgetService.queryTransactions(periodId);
     expect(txs).toHaveLength(1);
     expect(txs[0].category_name).toBe('Hobi Sepeda');
   });
 
-  it('switches to Pemasukan / Bonus mode, hides category picker, and validates Rp 0', async () => {
+  it('switches to Pemasukan mode, hides pocket picker, and validates Rp 0', async () => {
     const onSaved = vi.fn();
     render(<QuickAddSheet open={true} periodId={periodId} categories={[]} onClose={vi.fn()} onSaved={onSaved} />);
 
-    // Submitting Rp 0 shows validation error
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Transaksi' }));
     expect(screen.getByText(/Masukkan nominal lebih dari Rp 0/i)).toBeInTheDocument();
 
-    // Switch to Pemasukan / Bonus
-    fireEvent.click(screen.getByRole('button', { name: 'Pemasukan / Bonus' }));
-    expect(screen.queryByText('Pilih Kategori')).not.toBeInTheDocument();
-    expect(screen.getByText(/Laporan Pemasukan/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pemasukan' }));
+    expect(screen.queryByText('Pilih Kantong')).not.toBeInTheDocument();
+    expect(screen.getByText(/Sisa Uang Bulan Ini/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '+250rb' }));
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Transaksi' }));
 
     await waitFor(() => {
-      expect(onSaved).toHaveBeenCalledWith('Pemasukan Rp 250.000 masuk ke Laporan');
+      expect(onSaved).toHaveBeenCalledWith('Pemasukan Rp 250.000 masuk ke Sisa Uang', expect.any(String));
     });
   });
 });

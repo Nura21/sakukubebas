@@ -1,9 +1,8 @@
-import { Plus } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { budgetService } from '../services/budgetService';
-import type { CategoryDashboardItem, TagRecord, TransactionType } from '../types/budget';
-import { formatNumberInput, formatRupiah, getTodayIsoDate, normalizeTagName, parseRupiahInput } from '../utils/format';
+import type { CategoryDashboardItem, TransactionType } from '../types/budget';
+import { formatNumberInput, formatRupiah, getTodayIsoDate, parseRupiahInput } from '../utils/format';
 
 import { AppIcon } from './AppIcons';
 import { BottomSheet } from './BottomSheet';
@@ -15,7 +14,8 @@ interface QuickAddSheetProps {
   periodEndDate?: string;
   categories: CategoryDashboardItem[];
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, createdTxId?: string) => void;
+  onErrorToast?: (message: string) => void;
 }
 
 function getDefaultDateForPeriod(startDate?: string, endDate?: string): string {
@@ -39,38 +39,37 @@ const QuickAddFormContent: React.FC<{
   periodEndDate?: string;
   categories: CategoryDashboardItem[];
   onClose: () => void;
-  onSaved: (message: string) => void;
-}> = ({ periodId, periodStartDate, periodEndDate, categories, onClose, onSaved }) => {
+  onSaved: (message: string, createdTxId?: string) => void;
+  onErrorToast?: (message: string) => void;
+}> = ({ periodId, periodStartDate, periodEndDate, categories, onClose, onSaved, onErrorToast }) => {
   const [txType, setTxType] = useState<TransactionType>('EXPENSE');
   const [amount, setAmount] = useState<number>(0);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(categories[0]?.id ?? '');
   const [localCategories, setLocalCategories] = useState<CategoryDashboardItem[]>(categories);
+
+  // Anti-saldo-minus rule (Page 10): exclude pockets with Rp 0 remaining from expense dropdown
+  const availablePockets = useMemo(() => localCategories.filter((c) => c.remaining_balance > 0), [localCategories]);
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(availablePockets[0]?.id ?? '');
   const [showInlineCategory, setShowInlineCategory] = useState(false);
   const [inlineName, setInlineName] = useState('');
   const [inlineBudget, setInlineBudget] = useState<number>(0);
-  const [availableTags, setAvailableTags] = useState<TagRecord[]>([]);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [showTagInput, setShowTagInput] = useState(false);
-  const [newTagText, setNewTagText] = useState('');
   const [note, setNote] = useState('');
   const [txDate, setTxDate] = useState(() => getDefaultDateForPeriod(periodStartDate, periodEndDate));
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    let mounted = true;
-    budgetService.getAllTags().then((list) => {
-      if (mounted) setAvailableTags(list);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const selectedPocket = availablePockets.find((c) => c.id === selectedCategoryId) ?? availablePockets[0] ?? null;
+  const effectiveCategoryId = selectedPocket?.id ?? '';
+  const exceedsRemaining = txType === 'EXPENSE' && selectedPocket !== null && amount > selectedPocket.remaining_balance;
 
   const handleCreateInlineCategory = async () => {
     const clean = inlineName.trim();
     if (!clean) {
-      setError('Isi nama kategori baru terlebih dahulu');
+      setError('Isi nama kantong baru terlebih dahulu');
+      return;
+    }
+    if (inlineBudget <= 0) {
+      setError('Isi alokasi kantong lebih dari Rp 0 agar bisa dipakai pengeluaran');
       return;
     }
     try {
@@ -78,7 +77,7 @@ const QuickAddFormContent: React.FC<{
         periodId,
         name: clean,
         allocatedAmount: inlineBudget,
-        colorHex: '#4338CA',
+        colorHex: '#059669',
         icon: 'wallet',
       });
       const newDashItem: CategoryDashboardItem = {
@@ -95,6 +94,7 @@ const QuickAddFormContent: React.FC<{
         total_spent: 0,
         remaining_balance: inlineBudget,
         percent_used: 0,
+        linked_tx_count: 0,
         status: 'normal',
         sort_order: created.sort_order,
       };
@@ -105,26 +105,8 @@ const QuickAddFormContent: React.FC<{
       setShowInlineCategory(false);
       setError('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat kategori');
+      setError(err instanceof Error ? err.message : 'Gagal membuat kantong');
     }
-  };
-
-  const handleAddTag = async () => {
-    const normalized = normalizeTagName(newTagText);
-    if (!normalized) return;
-    try {
-      const tag = await budgetService.createTag(normalized);
-      setAvailableTags((prev) => (prev.some((t) => t.name === tag.name) ? prev : [...prev, tag]));
-      setSelectedTags((prev) => (prev.includes(tag.name) ? prev : [...prev, tag.name]));
-      setNewTagText('');
-      setShowTagInput(false);
-    } catch {
-      // ignore invalid tag
-    }
-  };
-
-  const toggleTag = (tagName: string) => {
-    setSelectedTags((prev) => (prev.includes(tagName) ? prev.filter((t) => t !== tagName) : [...prev, tagName]));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -134,44 +116,59 @@ const QuickAddFormContent: React.FC<{
       setError('Masukkan nominal lebih dari Rp 0');
       return;
     }
-    if (txType === 'EXPENSE' && !selectedCategoryId) {
-      setError('Pilih kantong kategori atau buat kategori baru');
-      return;
+    if (txType === 'EXPENSE') {
+      if (!selectedPocket) {
+        const msg = 'Semua kantong sudah tersisa Rp 0. Tambah kantong baru atau sesuaikan alokasi.';
+        setError(msg);
+        onErrorToast?.(msg);
+        return;
+      }
+      if (amount > selectedPocket.remaining_balance) {
+        const msg = `Nominal melebihi sisa kantong ${selectedPocket.name} (Tersisa ${formatRupiah(selectedPocket.remaining_balance)})`;
+        setError(msg);
+        onErrorToast?.(msg);
+        return;
+      }
     }
 
     if (submitting) return;
     setSubmitting(true);
     try {
-      await budgetService.createTransaction({
+      const created = await budgetService.createTransaction({
         periodId,
         type: txType,
         amount,
-        categoryId: txType === 'EXPENSE' ? selectedCategoryId : null,
+        categoryId: txType === 'EXPENSE' ? effectiveCategoryId : null,
         transactionDate: txDate,
         note,
-        tags: selectedTags,
       });
       onSaved(
         txType === 'EXPENSE'
           ? `Pengeluaran ${formatRupiah(amount)} tersimpan`
-          : `Pemasukan ${formatRupiah(amount)} masuk ke Laporan`,
+          : `Pemasukan ${formatRupiah(amount)} masuk ke Sisa Uang`,
+        created.id,
       );
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan transaksi');
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan transaksi';
+      setError(msg);
+      onErrorToast?.(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form id="quick-add-form" onSubmit={handleSubmit} className="space-y-3.5">
-      {/* Segmented Control */}
+    <form id="quick-add-form" onSubmit={handleSubmit} className="space-y-4">
+      {/* Segmented Toggle: Pengeluaran | Pemasukan (SS 09) */}
       <div className="grid grid-cols-2 p-1 rounded-2xl" style={{ backgroundColor: 'var(--bg-surface-muted)' }}>
         <button
           type="button"
-          onClick={() => setTxType('EXPENSE')}
-          className="py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+          onClick={() => {
+            setTxType('EXPENSE');
+            setError('');
+          }}
+          className="py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           style={{
             backgroundColor: txType === 'EXPENSE' ? 'var(--bg-surface)' : 'transparent',
             color: txType === 'EXPENSE' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
@@ -182,24 +179,27 @@ const QuickAddFormContent: React.FC<{
         </button>
         <button
           type="button"
-          onClick={() => setTxType('INCOME')}
-          className="py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer"
+          onClick={() => {
+            setTxType('INCOME');
+            setError('');
+          }}
+          className="py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           style={{
             backgroundColor: txType === 'INCOME' ? 'var(--bg-surface)' : 'transparent',
-            color: txType === 'INCOME' ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+            color: txType === 'INCOME' ? 'var(--status-savings)' : 'var(--ink-secondary)',
             boxShadow: txType === 'INCOME' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
           }}
         >
-          Pemasukan / Bonus
+          Pemasukan
         </button>
       </div>
 
-      {/* Nominal Card (proportional size for comfortable mobile typing) */}
+      {/* NOMINAL Card */}
       <div
-        className="rounded-2xl p-3 border"
+        className="rounded-2xl p-3.5 border"
         style={{
           backgroundColor: 'var(--bg-canvas)',
-          borderColor: 'var(--border-subtle)',
+          borderColor: exceedsRemaining ? 'var(--status-over)' : 'var(--border-subtle)',
         }}
       >
         <label
@@ -210,7 +210,7 @@ const QuickAddFormContent: React.FC<{
           NOMINAL
         </label>
         <div className="mt-1 flex items-center gap-1.5">
-          <span className="text-sm font-bold" style={{ color: 'var(--ink-secondary)' }}>
+          <span className="text-base font-bold" style={{ color: 'var(--ink-secondary)' }}>
             Rp
           </span>
           <input
@@ -218,18 +218,25 @@ const QuickAddFormContent: React.FC<{
             type="text"
             inputMode="numeric"
             value={formatNumberInput(amount)}
-            onChange={(e) => setAmount(parseRupiahInput(e.target.value))}
+            onChange={(e) => {
+              setAmount(parseRupiahInput(e.target.value));
+              setError('');
+            }}
             placeholder="0"
-            className="currency-num w-full text-lg font-extrabold bg-transparent outline-none"
+            className="currency-num w-full text-[22px] font-extrabold bg-transparent outline-none"
+            style={{ color: exceedsRemaining ? 'var(--status-over)' : 'var(--ink-primary)' }}
           />
         </div>
 
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {QUICK_CHIPS.map((chip) => (
             <button
               key={chip.label}
               type="button"
-              onClick={() => setAmount((prev) => prev + chip.add)}
+              onClick={() => {
+                setAmount((prev) => prev + chip.add);
+                setError('');
+              }}
               className="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer border"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -253,18 +260,20 @@ const QuickAddFormContent: React.FC<{
         </div>
       </div>
 
-      {/* Category Picker (EXPENSE) or Income Info Banner (INCOME) */}
+      {/* Pilih Kantong (EXPENSE) or Pemasukan Info Banner (INCOME) */}
       {txType === 'EXPENSE' ? (
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold">Pilih Kategori</span>
+            <label htmlFor="quick-add-pocket" className="text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+              Pilih Kantong
+            </label>
             <button
               type="button"
               onClick={() => setShowInlineCategory((v) => !v)}
               className="text-xs font-bold cursor-pointer"
-              style={{ color: 'var(--accent-primary)' }}
+              style={{ color: 'var(--status-savings)' }}
             >
-              {showInlineCategory ? 'Tutup Form' : '+ Kategori Baru'}
+              {showInlineCategory ? 'Tutup' : '+ Kantong Baru'}
             </button>
           </div>
 
@@ -272,20 +281,20 @@ const QuickAddFormContent: React.FC<{
             <div
               className="rounded-2xl p-3 border space-y-2.5 animate-fade-slide"
               style={{
-                backgroundColor: 'var(--accent-soft)',
-                borderColor: 'var(--accent-primary)',
+                backgroundColor: 'var(--status-savings-soft)',
+                borderColor: 'rgba(5, 150, 105, 0.3)',
               }}
             >
-              <div className="text-[11px] font-bold" style={{ color: 'var(--accent-primary)' }}>
-                Buat Kategori Inline (tanpa batal catat)
+              <div className="text-[11px] font-bold" style={{ color: 'var(--status-savings)' }}>
+                Buat Kantong Baru
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="Nama (mis. Hobi)"
+                  placeholder="Nama kantong (mis. Hobi)"
                   value={inlineName}
                   onChange={(e) => setInlineName(e.target.value)}
-                  className="text-xs font-medium px-3 py-2 rounded-xl border outline-none"
+                  className="text-xs font-semibold px-3 py-2 rounded-xl border outline-none"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
@@ -295,10 +304,10 @@ const QuickAddFormContent: React.FC<{
                 <input
                   type="text"
                   inputMode="numeric"
-                  placeholder="Jatah Rp (mis. 500.000)"
+                  placeholder="Alokasi Rp (mis. 500.000)"
                   value={formatNumberInput(inlineBudget)}
                   onChange={(e) => setInlineBudget(parseRupiahInput(e.target.value))}
-                  className="currency-num text-xs font-medium px-3 py-2 rounded-xl border outline-none"
+                  className="currency-num text-xs font-semibold px-3 py-2 rounded-xl border outline-none"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-subtle)',
@@ -310,44 +319,67 @@ const QuickAddFormContent: React.FC<{
                 type="button"
                 onClick={handleCreateInlineCategory}
                 className="text-xs font-bold px-3.5 py-1.5 rounded-xl cursor-pointer"
-                style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
+                style={{ backgroundColor: 'var(--status-savings)', color: '#FFFFFF' }}
               >
                 Buat &amp; Pilih
               </button>
             </div>
           )}
 
-          {localCategories.length === 0 ? (
-            <p className="text-xs py-2" style={{ color: 'var(--ink-secondary)' }}>
-              Belum ada kantong kategori. Ketuk <strong>+ Kategori Baru</strong> di atas.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {localCategories.map((cat) => {
-                const selected = cat.id === selectedCategoryId;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setSelectedCategoryId(cat.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border"
-                    style={{
-                      backgroundColor: selected ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                      borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                      color: selected ? 'var(--accent-primary)' : 'var(--ink-primary)',
-                    }}
-                  >
-                    <span
-                      className="w-5 h-5 rounded-md inline-flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: cat.color_hex }}
-                    >
-                      <AppIcon name={cat.icon} size={12} color="#FFFFFF" />
-                    </span>
-                    <span className="truncate max-w-[140px]">{cat.name}</span>
-                  </button>
-                );
-              })}
+          {availablePockets.length === 0 ? (
+            <div
+              className="rounded-2xl p-3 border text-xs"
+              style={{
+                backgroundColor: 'var(--status-warning-soft)',
+                borderColor: 'rgba(217, 119, 6, 0.3)',
+                color: 'var(--status-warning)',
+              }}
+            >
+              Tidak ada kantong dengan saldo tersisa (&gt; Rp 0). Ketuk <strong>+ Kantong Baru</strong> di atas untuk
+              menambah alokasi baru.
             </div>
+          ) : (
+            <>
+              <select
+                id="quick-add-pocket"
+                value={effectiveCategoryId}
+                onChange={(e) => {
+                  setSelectedCategoryId(e.target.value);
+                  setError('');
+                }}
+                className="w-full text-[13px] font-bold px-3.5 py-3 rounded-2xl border outline-none"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                {availablePockets.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name} — Tersisa {formatRupiah(cat.remaining_balance)}
+                  </option>
+                ))}
+              </select>
+
+              {selectedPocket && (
+                <div className="text-[11px] font-semibold px-0.5 flex items-center justify-between">
+                  <span style={{ color: exceedsRemaining ? 'var(--status-over)' : 'var(--ink-secondary)' }}>
+                    Tersisa:{' '}
+                    <strong
+                      className="currency-num"
+                      style={{ color: exceedsRemaining ? 'var(--status-over)' : 'var(--ink-primary)' }}
+                    >
+                      {formatRupiah(selectedPocket.remaining_balance)}
+                    </strong>
+                  </span>
+                  {exceedsRemaining && (
+                    <span className="font-bold" style={{ color: 'var(--status-over)' }}>
+                      Melebihi saldo kantong
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       ) : (
@@ -355,108 +387,57 @@ const QuickAddFormContent: React.FC<{
           className="rounded-2xl p-3.5 border flex items-start gap-2.5"
           style={{
             backgroundColor: 'var(--status-savings-soft)',
-            borderColor: 'var(--status-savings)',
+            borderColor: 'rgba(5, 150, 105, 0.3)',
           }}
         >
           <div className="mt-0.5 shrink-0" style={{ color: 'var(--status-savings)' }}>
             <AppIcon name="sparkles" size={16} />
           </div>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-primary)' }}>
-            Bonus, THR, atau pemasukan freelance otomatis masuk ke <strong>Laporan Pemasukan</strong> tanpa mengubah
-            plafon kantong bulananmu.
+            Pemasukan tambahan (bonus, THR, freelance) otomatis menambah <strong>Sisa Uang Bulan Ini</strong> tanpa
+            mengubah alokasi kantongmu.
           </p>
         </div>
       )}
 
-      {/* Free Tags */}
-      <div className="space-y-2">
-        <span className="block text-xs font-bold">Tag Bebas (Opsional)</span>
-        <div className="flex flex-wrap gap-1.5">
-          {availableTags.map((tag) => {
-            const active = selectedTags.includes(tag.name);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() => toggleTag(tag.name)}
-                className="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--accent-primary)' : 'var(--bg-surface-muted)',
-                  color: active ? '#FFFFFF' : 'var(--ink-secondary)',
-                }}
-              >
-                #{tag.name}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setShowTagInput((v) => !v)}
-            className="text-[11px] font-bold px-2.5 py-1 rounded-full cursor-pointer inline-flex items-center gap-0.5 border"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--ink-secondary)',
-            }}
-          >
-            <Plus size={11} /> Tag
-          </button>
-        </div>
-
-        {showTagInput && (
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newTagText}
-              onChange={(e) => setNewTagText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddTag();
-                }
-              }}
-              placeholder="Nama tag baru (mis. mudik)"
-              className="flex-1 text-xs px-3 py-2 rounded-xl border outline-none"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                borderColor: 'var(--border-subtle)',
-              }}
-            />
-            <button
-              type="button"
-              onClick={handleAddTag}
-              className="text-xs font-bold px-3 rounded-xl cursor-pointer"
-              style={{ backgroundColor: 'var(--accent-primary)', color: '#FFFFFF' }}
-            >
-              Tambah
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Note & Date */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      {/* Tanggal */}
+      <div className="space-y-1.5">
+        <label htmlFor="quick-add-date" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+          Tanggal
+        </label>
         <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="Catatan singkat (opsional)"
-          className="sm:col-span-2 text-xs px-3.5 py-3 rounded-xl border outline-none"
-          style={{
-            backgroundColor: 'var(--bg-canvas)',
-            borderColor: 'var(--border-subtle)',
-          }}
-        />
-        <input
+          id="quick-add-date"
           type="date"
           aria-label="Tanggal transaksi"
           value={txDate}
           min={periodStartDate}
           max={periodEndDate}
           onChange={(e) => setTxDate(e.target.value)}
-          className="text-xs px-3 py-2.5 rounded-xl border outline-none"
+          className="w-full text-[13px] font-semibold px-3.5 py-2.5 rounded-2xl border outline-none"
           style={{
             backgroundColor: 'var(--bg-canvas)',
             borderColor: 'var(--border-subtle)',
+            color: 'var(--ink-primary)',
+          }}
+        />
+      </div>
+
+      {/* Keterangan */}
+      <div className="space-y-1.5">
+        <label htmlFor="quick-add-note" className="block text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+          Keterangan
+        </label>
+        <input
+          id="quick-add-note"
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Contoh: Makan siang, beli kebutuhan rumah..."
+          className="w-full text-[13px] px-3.5 py-3 rounded-2xl border outline-none"
+          style={{
+            backgroundColor: 'var(--bg-canvas)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--ink-primary)',
           }}
         />
       </div>
@@ -478,14 +459,15 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
   categories,
   onClose,
   onSaved,
+  onErrorToast,
 }) => {
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Catat Cepat"
+      title="Tambah Transaksi"
       footer={
-        <button type="submit" form="quick-add-form" className="sb-btn sb-btn-primary w-full">
+        <button type="submit" form="quick-add-form" className="sb-btn sb-btn-primary w-full h-12 rounded-2xl">
           Simpan Transaksi
         </button>
       }
@@ -498,6 +480,7 @@ export const QuickAddSheet: React.FC<QuickAddSheetProps> = ({
           categories={categories}
           onClose={onClose}
           onSaved={onSaved}
+          onErrorToast={onErrorToast}
         />
       )}
     </BottomSheet>

@@ -10,6 +10,14 @@ import { BUCKET_NATURE_META } from '../utils/natureStyles';
 
 interface OnboardingProps {
   onCompleted: (startTour: boolean) => void;
+  /** When opened from Pengaturan -> Formula Anggaran */
+  fromSettings?: {
+    periodId: string;
+    plannedIncome: number;
+    currentPackId: string | null;
+    onBackToSettings: () => void;
+    onApplied: (toastMsg: string) => Promise<void>;
+  };
 }
 
 const QUICK_PLAFON = [
@@ -19,11 +27,12 @@ const QUICK_PLAFON = [
   { label: '15 jt', value: 15_000_000 },
 ];
 
-export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [plannedIncome, setPlannedIncome] = useState<number>(8_000_000);
+export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted, fromSettings }) => {
+  const isSettingsMode = Boolean(fromSettings);
+  const [step, setStep] = useState<1 | 2 | 3>(isSettingsMode ? 2 : 1);
+  const [plannedIncome, setPlannedIncome] = useState<number>(fromSettings?.plannedIncome ?? 8_000_000);
   const [packs, setPacks] = useState<StarterPack[]>([]);
-  const [selectedPackId, setSelectedPackId] = useState<string>('pack_40_30_20_10');
+  const [selectedPackId, setSelectedPackId] = useState<string>(fromSettings?.currentPackId || 'pack_40_30_20_10');
   const [infoPack, setInfoPack] = useState<StarterPack | null>(null);
   const [draftItems, setDraftItems] = useState<OnboardingDraftItem[]>([]);
   const [saving, setSaving] = useState(false);
@@ -74,29 +83,41 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
     }
   };
 
-  const handleProceedFromStep2 = async () => {
-    if (!selectedPack) return;
-    if (selectedPack.is_custom === 1) {
+  const handleProceedFromStep2 = async (packOverride?: StarterPack) => {
+    const targetPack = packOverride ?? selectedPack;
+    if (!targetPack) return;
+
+    if (targetPack.is_custom === 1) {
       setSaving(true);
       try {
-        const period = await budgetService.initPeriod({
-          plannedIncome,
-          starterPackId: selectedPack.id,
-        });
-        await budgetService.seedFromStarterPack({
-          periodId: period.id,
-          starterPackId: selectedPack.id,
-        });
-        await budgetService.setSetting('has_completed_onboarding', '1');
-        await budgetService.setSetting('has_seen_tour', '0');
-        onCompleted(true);
+        if (fromSettings) {
+          await budgetService.seedFromStarterPack({
+            periodId: fromSettings.periodId,
+            starterPackId: targetPack.id,
+            replaceExisting: true,
+          });
+          await fromSettings.onApplied('Formula Custom diterapkan — silakan atur kantongmu');
+        } else {
+          const period = await budgetService.initPeriod({
+            plannedIncome,
+            starterPackId: targetPack.id,
+          });
+          await budgetService.seedFromStarterPack({
+            periodId: period.id,
+            starterPackId: targetPack.id,
+          });
+          await budgetService.setSetting('has_completed_onboarding', '1');
+          await budgetService.setSetting('has_seen_tour', '0');
+          onCompleted(true);
+        }
       } finally {
         setSaving(false);
       }
       return;
     }
 
-    setDraftItems(buildDraftFromPack(selectedPack, plannedIncome));
+    setSelectedPackId(targetPack.id);
+    setDraftItems(buildDraftFromPack(targetPack, plannedIncome));
     setStep(3);
   };
 
@@ -104,18 +125,28 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
     if (!selectedPack) return;
     setSaving(true);
     try {
-      const period = await budgetService.initPeriod({
-        plannedIncome,
-        starterPackId: selectedPack.id,
-      });
-      await budgetService.seedFromStarterPack({
-        periodId: period.id,
-        starterPackId: selectedPack.id,
-        draftItems,
-      });
-      await budgetService.setSetting('has_completed_onboarding', '1');
-      await budgetService.setSetting('has_seen_tour', '0');
-      onCompleted(true);
+      if (fromSettings) {
+        await budgetService.seedFromStarterPack({
+          periodId: fromSettings.periodId,
+          starterPackId: selectedPack.id,
+          draftItems,
+          replaceExisting: true,
+        });
+        await fromSettings.onApplied(`Formula ${selectedPack.name} berhasil diterapkan`);
+      } else {
+        const period = await budgetService.initPeriod({
+          plannedIncome,
+          starterPackId: selectedPack.id,
+        });
+        await budgetService.seedFromStarterPack({
+          periodId: period.id,
+          starterPackId: selectedPack.id,
+          draftItems,
+        });
+        await budgetService.setSetting('has_completed_onboarding', '1');
+        await budgetService.setSetting('has_seen_tour', '0');
+        onCompleted(true);
+      }
     } finally {
       setSaving(false);
     }
@@ -123,17 +154,21 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
 
   return (
     <div
-      className="min-h-[100dvh] flex flex-col"
+      className={isSettingsMode ? 'flex flex-col pb-6' : 'min-h-[100dvh] flex flex-col'}
       style={{
         backgroundColor: 'var(--bg-canvas)',
         color: 'var(--ink-primary)',
-        paddingTop: 'calc(14px + var(--safe-top))',
-        paddingBottom: 'calc(16px + var(--safe-bottom))',
+        paddingTop: isSettingsMode ? '0px' : 'calc(14px + var(--safe-top))',
+        paddingBottom: isSettingsMode ? '16px' : 'calc(18px + var(--safe-bottom))',
       }}
     >
-      <div className="sb-narrow-container flex-1 flex flex-col px-4">
-        {/* Step 1: Plafon Bulanan & Privasi */}
-        {step === 1 && (
+      <div
+        className={
+          isSettingsMode ? 'sb-container flex-1 flex flex-col' : 'sb-narrow-container flex-1 flex flex-col px-4'
+        }
+      >
+        {/* ==================== SS 01: ONBOARDING 1/2 ==================== */}
+        {step === 1 && !isSettingsMode && (
           <div className="flex-1 flex flex-col animate-fade-slide">
             <div className="flex items-center justify-between mb-5">
               <span
@@ -153,22 +188,19 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
               </button>
             </div>
 
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">
-              Berapa plafon anggaran bulananmu?
-            </h1>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Berapa pemasukan bulananmu?</h1>
             <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Periode berjalan tetap tiap tanggal <strong>1–31</strong>. Bonus atau pemasukan freelance bisa dicatat
-              terpisah di laporan.
+              Angka ini menjadi acuan utama sisa anggaranmu setiap periode bulanan.
             </p>
 
-            {/* Target Pemasukan Card */}
+            {/* Input Card */}
             <div className="sb-card p-4 mt-5">
               <label
                 htmlFor="onboarding-income"
-                className="block text-[11px] font-bold tracking-wider uppercase"
+                className="block text-[10.5px] font-bold tracking-wider uppercase"
                 style={{ color: 'var(--ink-secondary)' }}
               >
-                TARGET PEMASUKAN BULANAN
+                PEMASUKAN BULANAN
               </label>
 
               <div className="mt-2 flex items-center gap-1.5">
@@ -182,7 +214,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                   value={formatNumberInput(plannedIncome)}
                   onChange={(e) => setPlannedIncome(parseRupiahInput(e.target.value))}
                   placeholder="0"
-                  className="currency-num w-full text-xl font-extrabold bg-transparent outline-none"
+                  className="currency-num w-full text-[22px] font-extrabold bg-transparent outline-none"
                   style={{ color: 'var(--ink-primary)' }}
                 />
               </div>
@@ -222,13 +254,17 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
               </div>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
                 <strong style={{ color: 'var(--accent-primary)' }}>Privasi terjaga:</strong> seluruh data anggaranmu
-                tersimpan lokal di perangkat (offline-first).
+                tersimpan lokal di perangkat.
               </p>
             </div>
 
             <div className="mt-auto pt-8 space-y-2.5">
-              <button type="button" onClick={() => handleGoToStep2()} className="sb-btn sb-btn-primary w-full">
-                Lanjut Pilih Starter Pack
+              <button
+                type="button"
+                onClick={() => handleGoToStep2()}
+                className="sb-btn sb-btn-primary w-full rounded-2xl"
+              >
+                Lanjut Pilih Formula
               </button>
               <button
                 type="button"
@@ -242,44 +278,41 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
           </div>
         )}
 
-        {/* Step 2: 3 Starter Pack & Modal Info Riset (i) */}
+        {/* ==================== SS 02: FORMULA ANGGARAN ==================== */}
         {step === 2 && (
           <div className="flex-1 flex flex-col animate-fade-slide">
-            <div className="flex items-center justify-between mb-5">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                <ArrowLeft size={15} /> Kembali
-              </button>
+            <div className="flex items-center justify-between mb-4">
+              {isSettingsMode && fromSettings ? (
+                <button type="button" onClick={fromSettings.onBackToSettings} className="sb-pill-back">
+                  <ArrowLeft size={14} /> Pengaturan
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  <ArrowLeft size={15} /> Kembali
+                </button>
+              )}
+
               <span
                 className="text-[11px] font-bold px-2.5 py-1 rounded-full"
                 style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
               >
-                Langkah 2 dari 2
+                {isSettingsMode ? 'Formula Anggaran' : 'Langkah 2 dari 2'}
               </span>
             </div>
 
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Pilih gaya awal kantongmu</h1>
-            <p className="mt-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Pilih template kantongmu</h1>
+            <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
               Paket 1 &amp; 2 berbasis riset. Setelah dipilih, semua kategori tetap <strong>100% bebas diubah</strong>.
             </p>
 
             <div className="mt-4 space-y-3">
               {packs.map((pack) => {
                 const selected = pack.id === selectedPackId;
-                const summaryLine =
-                  pack.is_custom === 1
-                    ? null
-                    : pack.items
-                        .map((item) => {
-                          const shortName = item.default_name.split(' ')[0];
-                          return `${shortName} ${item.default_percent}%`;
-                        })
-                        .join(' • ');
-
                 return (
                   <div
                     key={pack.id}
@@ -294,13 +327,13 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                     }}
                     className="sb-card sb-card-press p-4 cursor-pointer"
                     style={{
-                      borderWidth: selected ? '2px' : '1px',
+                      borderWidth: selected ? '1.8px' : '1px',
                       borderColor: selected ? 'var(--accent-primary)' : 'var(--border-subtle)',
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                        className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full"
                         style={{
                           backgroundColor: pack.is_custom === 1 ? 'var(--bg-surface-muted)' : 'var(--accent-soft)',
                           color: pack.is_custom === 1 ? 'var(--ink-secondary)' : 'var(--accent-primary)',
@@ -328,15 +361,28 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                       {pack.subtitle}
                     </p>
 
-                    {summaryLine && (
+                    {pack.is_custom === 1 ? (
                       <div
-                        className="mt-3 pt-2.5 border-t text-[11px] font-semibold"
-                        style={{
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--ink-secondary)',
-                        }}
+                        className="mt-3 pt-2.5 border-t text-[11px] font-medium"
+                        style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
                       >
-                        {summaryLine}
+                        Mulai dari nol — bebas tentukan nama &amp; jatah sendiri
+                      </div>
+                    ) : (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {pack.items.map((item) => (
+                          <span
+                            key={item.id}
+                            className="text-[10.5px] font-bold px-2.5 py-1 rounded-full"
+                            style={{
+                              backgroundColor: 'var(--bg-surface-muted)',
+                              color: 'var(--ink-primary)',
+                            }}
+                          >
+                            {item.default_name}{' '}
+                            <span style={{ color: 'var(--accent-primary)' }}>{item.default_percent}%</span>
+                          </span>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -344,30 +390,29 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
               })}
             </div>
 
-            <div className="mt-auto pt-6">
+            <div className="mt-auto pt-5">
               <button
                 type="button"
                 disabled={saving || !selectedPack}
-                onClick={handleProceedFromStep2}
-                className="sb-btn sb-btn-primary w-full disabled:opacity-50"
+                onClick={() => handleProceedFromStep2()}
+                className="sb-btn sb-btn-primary w-full rounded-2xl disabled:opacity-50"
               >
-                {selectedPack?.is_custom === 1 ? 'Mulai Layar Bersih & App Tour' : 'Lihat Preview & Terapkan'}
+                {selectedPack?.is_custom === 1
+                  ? isSettingsMode
+                    ? 'Terapkan Formula Custom'
+                    : 'Mulai Layar Bersih'
+                  : 'Lihat Preview & Terapkan'}
               </button>
             </div>
           </div>
         )}
 
-        {/* Step 3: Preview & Edit Kantong Inline */}
+        {/* ==================== STEP 3: PREVIEW & EDIT INLINE ==================== */}
         {step === 3 && selectedPack && (
           <div className="flex-1 flex flex-col animate-fade-slide">
-            <div className="flex items-center justify-between mb-5">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer"
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                <ArrowLeft size={15} /> Kembali
+            <div className="flex items-center justify-between mb-4">
+              <button type="button" onClick={() => setStep(2)} className="sb-pill-back">
+                <ArrowLeft size={14} /> Kembali
               </button>
               <span
                 className="text-[11px] font-bold px-2.5 py-1 rounded-full"
@@ -388,10 +433,10 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                 return (
                   <div key={item.source_pack_item_id ?? idx} className="sb-card p-3.5 flex items-center gap-3">
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0"
-                      style={{ backgroundColor: item.color_hex }}
+                      className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: `${item.color_hex}18`, color: item.color_hex }}
                     >
-                      <AppIcon name={item.icon} size={18} color="#FFFFFF" />
+                      <AppIcon name={item.icon} size={18} color={item.color_hex} />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -403,11 +448,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                           const val = e.target.value;
                           setDraftItems((prev) => prev.map((row, i) => (i === idx ? { ...row, name: val } : row)));
                         }}
-                        className="w-full text-[14px] font-bold bg-transparent outline-none truncate"
+                        className="w-full text-[13.5px] font-bold bg-transparent outline-none truncate"
                         style={{ color: 'var(--ink-primary)' }}
                       />
                       <div className="flex items-center gap-1 mt-0.5">
-                        <span className="text-xs font-extrabold" style={{ color: 'var(--accent-primary)' }}>
+                        <span className="text-xs font-extrabold" style={{ color: 'var(--status-savings)' }}>
                           Rp
                         </span>
                         <input
@@ -423,14 +468,14 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                           }}
                           placeholder="0"
                           className="currency-num w-full text-xs font-extrabold bg-transparent outline-none"
-                          style={{ color: 'var(--accent-primary)' }}
+                          style={{ color: 'var(--status-savings)' }}
                         />
                       </div>
                     </div>
 
                     {badge && (
                       <span
-                        className="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0"
+                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-full shrink-0"
                         style={{ backgroundColor: badge.bg, color: badge.color }}
                       >
                         {badge.shortLabel}
@@ -446,9 +491,9 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
                 type="button"
                 disabled={saving}
                 onClick={handleFinishStep3}
-                className="sb-btn sb-btn-primary w-full disabled:opacity-50"
+                className="sb-btn sb-btn-primary w-full rounded-2xl disabled:opacity-50"
               >
-                {saving ? 'Menyimpan...' : 'Selesai & Mulai App Tour'}
+                {saving ? 'Menyimpan...' : isSettingsMode ? 'Terapkan Formula Anggaran' : 'Selesai & Mulai'}
               </button>
             </div>
           </div>
@@ -456,7 +501,7 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
       </div>
 
       {/* Modal Info Riset (i) */}
-      <BottomSheet open={Boolean(infoPack)} onClose={() => setInfoPack(null)} title="Dasar Riset Starter Pack">
+      <BottomSheet open={Boolean(infoPack)} onClose={() => setInfoPack(null)} title="Dasar Riset Formula Anggaran">
         {infoPack && (
           <div className="space-y-3.5">
             <span
@@ -481,7 +526,11 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted }) => {
               </a>
             )}
             <div className="pt-2">
-              <button type="button" onClick={() => setInfoPack(null)} className="sb-btn sb-btn-primary w-full">
+              <button
+                type="button"
+                onClick={() => setInfoPack(null)}
+                className="sb-btn sb-btn-primary w-full rounded-2xl"
+              >
                 Mengerti
               </button>
             </div>

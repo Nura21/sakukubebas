@@ -4,58 +4,48 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import App from './App';
 import { resetDatabaseForTesting } from './db/database';
 
-describe('SakuBebas End-to-End UI/UX Flows', () => {
+describe('Saku Bebas v3.0 End-to-End UI/UX Flows', () => {
   beforeEach(async () => {
     await resetDatabaseForTesting();
     document.documentElement.classList.remove('dark');
   });
 
-  it('completes full journey: Splash -> Onboarding -> App Tour 1-4 -> QuickAdd -> Laporan & Undo -> Pengaturan Dark Mode', async () => {
+  it('completes full v3.0 journey: Splash -> Onboarding -> Tour -> Hero -> QuickAdd -> Transaksi & Undo -> Pengaturan (Laporan, Aplikasi & Data, Dark Mode)', async () => {
     render(<App />);
 
     // 1. Splash screen
-    expect(screen.getByText('SakuBebas')).toBeInTheDocument();
+    expect(screen.getByText('Saku Bebas')).toBeInTheDocument();
     expect(screen.getByText('Atur uang, tanpa kaku')).toBeInTheDocument();
 
-    // 2. Onboarding Step 1 -> Step 2 -> Info (i) -> Step 3
+    // 2. Onboarding Step 1 -> Step 2 -> Step 3
     await waitFor(
       () => {
-        expect(screen.getByText('Berapa plafon anggaran bulananmu?')).toBeInTheDocument();
+        expect(screen.getByText('Berapa pemasukan bulananmu?')).toBeInTheDocument();
       },
       { timeout: 3000 },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lanjut Pilih Starter Pack' }));
-    expect(await screen.findByText('Pilih gaya awal kantongmu')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /Info riset Seimbang/i }));
-    expect(await screen.findByText('Dasar Riset Starter Pack')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut Pilih Formula' }));
+    expect(await screen.findByText('Pilih template kantongmu')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Lihat Preview & Terapkan' }));
     expect(await screen.findByText('Preview Kantong')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai App Tour' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Selesai & Mulai' }));
 
-    // 3. Spotlight App Tour steps 1 -> 2 -> 3 -> 4 -> Selesai
-    expect(await screen.findByText('App Tour • 1 / 4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
-    expect(await screen.findByText('App Tour • 2 / 4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
-    expect(await screen.findByText('App Tour • 3 / 4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
-    expect(await screen.findByText('App Tour • 4 / 4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
+    // 3. Panduan Cepat 1..4
+    expect(await screen.findByText('Panduan Cepat • 1 / 4')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lewati' }));
 
-    // Switch back to Kantong
-    fireEvent.click(screen.getByRole('button', { name: 'Kantong' }));
-    expect(await screen.findByText('Sisa Anggaran Bulan Ini', {}, { timeout: 2000 })).toBeInTheDocument();
+    // 4. Tab Kantong: Hero Card Emerald + expand/auto-collapse
+    expect(await screen.findByText('Sisa Uang Bulan Ini')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Buka rincian Hero' }));
+    expect(screen.getByText('Pemasukan Bulanan')).toBeInTheDocument();
 
-    // 4. Quick Add Expense with note & tag
-    fireEvent.click(screen.getByRole('button', { name: 'Catat Cepat' }));
+    // 5. Tambah Transaksi (+250rb)
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Transaksi' }));
     expect(await screen.findByText('Pengeluaran')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '+250rb' }));
-    fireEvent.click(screen.getByRole('button', { name: '#kantor' }));
-    fireEvent.change(screen.getByPlaceholderText('Catatan singkat (opsional)'), {
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Makan siang/i), {
       target: { value: 'Makan siang tim' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Simpan Transaksi' }));
@@ -64,73 +54,41 @@ describe('SakuBebas End-to-End UI/UX Flows', () => {
       expect(screen.queryByText('Simpan Transaksi')).not.toBeInTheDocument();
     });
 
-    // 5. Tab Laporan -> Ringkasan + Riwayat -> Soft Delete + Undo ("Urungkan")
-    fireEvent.click(screen.getByRole('button', { name: 'Laporan' }));
-    expect(await screen.findByText('Arus Kas Aktual', {}, { timeout: 2000 })).toBeInTheDocument();
-    const riwayatBtn = await screen.findByRole('button', { name: 'Riwayat (1)' });
-    fireEvent.click(riwayatBtn);
-
+    // 6. Tab Transaksi -> visible + Delete with slide-out + Undo ("Urungkan")
+    fireEvent.click(screen.getByRole('button', { name: 'Transaksi' }));
     expect(await screen.findByText('Makan siang tim', {}, { timeout: 2000 })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Hapus transaksi Makan siang tim/i }));
 
-    // Undo Toast appears and transaction disappears from Riwayat, then restores on "Urungkan"
-    const undoBtn = await screen.findByRole('button', { name: 'Urungkan' });
+    const undoBtn = await screen.findByRole('button', { name: 'Urungkan' }, { timeout: 2000 });
     await waitFor(() => {
       expect(screen.queryByText('Makan siang tim')).not.toBeInTheDocument();
     });
     fireEvent.click(undoBtn);
     expect(await screen.findByText('Makan siang tim')).toBeInTheDocument();
 
-    // 6. Tab Pengaturan -> FAB hidden + Dark Mode switch + Manage Archive modal
+    // 7. Tab Pengaturan (1-Layar) -> FAB hidden + Sub-halaman Laporan + Aplikasi & Data (Dark Mode & Gaya Navigasi)
     fireEvent.click(screen.getByRole('button', { name: 'Pengaturan' }));
-    expect(await screen.findByText('Plafon Bulanan', {}, { timeout: 2000 })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Catat Cepat' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Data Locked')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tambah Transaksi' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('switch', { name: /Mode Gelap/i }));
+    // Open Laporan sub-page
+    fireEvent.click(screen.getByRole('button', { name: /Laporan/i }));
+    expect(await screen.findByText('PETA PENGGUNAAN UANG')).toBeInTheDocument();
+    expect(screen.getByText('ANALISIS KEUANGAN')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ekspor Laporan/i })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pengaturan' })[0]);
+
+    // Open Aplikasi & Data -> toggle Dark Mode & switch Gaya Navigasi to Floating Glass
+    fireEvent.click(screen.getByRole('button', { name: /Aplikasi & Data/i }));
+    expect(await screen.findByText('Lihat Panduan Penggunaan')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('switch', { name: /Mode Tampilan/i }));
     await waitFor(() => {
       expect(document.documentElement.classList.contains('dark')).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Kantong & Arsip/i }));
-    expect(await screen.findByText('Kategori Aktif (4)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Gaya Navigasi/i }));
+    fireEvent.click(await screen.findByText('Floating Glass'));
+    expect(await screen.findByText(/Gaya navigasi diubah ke Floating Glass/i)).toBeInTheDocument();
   }, 15_000);
-
-  it('shows Guided Empty State for Custom Starter Pack and supports Copy to Next Month', async () => {
-    render(<App />);
-
-    await waitFor(
-      () => {
-        expect(screen.getByText('Berapa plafon anggaran bulananmu?')).toBeInTheDocument();
-      },
-      { timeout: 3000 },
-    );
-
-    // Lewati skips straight to Custom empty state
-    fireEvent.click(screen.getByRole('button', { name: 'Lewati' }));
-    expect(await screen.findByText('App Tour • 1 / 4')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Lewati' }));
-
-    // Guided Empty State CTA visible
-    expect(screen.getByText('Guided Empty State (Paket Custom)')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '+ Buat Kategori Pertama' }));
-
-    // Create first custom category
-    fireEvent.change(screen.getByLabelText('Nama Kategori*'), {
-      target: { value: 'Dana Liburan' },
-    });
-    fireEvent.change(screen.getByLabelText('Jatah Bulanan (Rp)*'), {
-      target: { value: '1000000' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Simpan Kategori' }));
-
-    expect(await screen.findByText('Dana Liburan')).toBeInTheDocument();
-
-    // Copy to Next Month (1-click)
-    fireEvent.click(screen.getByRole('button', { name: 'Bulan Baru' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Salin 1 Klik' }));
-
-    await waitFor(() => {
-      expect(screen.getByText(/Kantong berhasil disalin/i)).toBeInTheDocument();
-    });
-  });
 });

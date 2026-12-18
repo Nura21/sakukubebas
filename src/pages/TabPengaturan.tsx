@@ -1,13 +1,15 @@
 import {
+  ArrowLeft,
+  BarChart3,
   ChevronRight,
   Compass,
-  Database,
   Download,
   ExternalLink,
-  Layers,
+  LayoutGrid,
+  Lock,
   Moon,
   RotateCcw,
-  ShieldCheck,
+  Settings2,
   Sparkles,
   Sun,
   Trash2,
@@ -16,61 +18,76 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
+import { AppIcon } from '../components/AppIcons';
 import { BottomSheet } from '../components/BottomSheet';
 import { CategoryFormModal, type EditableCategoryData } from '../components/CategoryFormModal';
+import { FifoDeleteModal } from '../components/FifoDeleteModal';
 import { ManageCategoriesModal } from '../components/ManageCategoriesModal';
+import { NavStyleSheet } from '../components/NavStyleSheet';
 import { budgetService } from '../services/budgetService';
-import type { BudgetPeriod, CategoryWithBudget, StarterPack } from '../types/budget';
+import type { BudgetPeriod, CategoryWithBudget, ExportFormat, FifoDeletePreview, NavStyle } from '../types/budget';
 import { formatNumberInput, formatRupiah, parseRupiahInput } from '../utils/format';
+
+import { Onboarding } from './Onboarding';
+import { TabLaporan } from './TabLaporan';
+
+export type PengaturanSubView = 'root' | 'aplikasi-data' | 'laporan' | 'formula';
 
 interface TabPengaturanProps {
   period: BudgetPeriod;
+  periods: BudgetPeriod[];
   themeMode: 'light' | 'dark';
-  isDummyData: boolean;
+  navStyle: NavStyle;
+  subView: PengaturanSubView;
   refreshTick: number;
+  onSubViewChange: (view: PengaturanSubView) => void;
   onToggleTheme: () => Promise<void>;
+  onChangeNavStyle: (style: NavStyle) => Promise<void>;
   onReplayTour: () => void;
+  onSwitchPeriod: (periodId: string, dir?: 'left' | 'right') => void;
+  onExportReport: (format: ExportFormat) => Promise<void>;
   onRefresh: (toastText?: string) => Promise<void>;
+  onToast: (message: string) => void;
 }
 
-const PACK_SHORT_LABEL: Record<string, string> = {
-  pack_50_30_20: '50/30/20',
-  pack_40_30_20_10: 'OJK',
-  pack_custom: 'Custom',
+const NAV_STYLE_LABELS: Record<NavStyle, string> = {
+  classic: 'Klasik (Standar)',
+  floating: 'Floating Glass',
+  side: 'Side Edge',
 };
 
 export const TabPengaturan: React.FC<TabPengaturanProps> = ({
   period,
+  periods,
   themeMode,
-  isDummyData,
+  navStyle,
+  subView,
   refreshTick,
+  onSubViewChange,
   onToggleTheme,
+  onChangeNavStyle,
   onReplayTour,
+  onSwitchPeriod,
+  onExportReport,
   onRefresh,
+  onToast,
 }) => {
   const [categories, setCategories] = useState<CategoryWithBudget[]>([]);
-  const [packs, setPacks] = useState<StarterPack[]>([]);
-
   const [incomeModalOpen, setIncomeModalOpen] = useState(false);
   const [incomeDraft, setIncomeDraft] = useState(period.planned_income);
-  const [packModalOpen, setPackModalOpen] = useState(false);
-  const [selectedPackId, setSelectedPackId] = useState(period.starter_pack_id || 'pack_40_30_20_10');
   const [manageModalOpen, setManageModalOpen] = useState(false);
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
-  const [dataModalOpen, setDataModalOpen] = useState(false);
-  const [confirmClear, setConfirmClear] = useState(false);
   const [editingCat, setEditingCat] = useState<EditableCategoryData | null>(null);
+  const [navStyleOpen, setNavStyleOpen] = useState(false);
+  const [backupSheetOpen, setBackupSheetOpen] = useState(false);
+  const [fifoOpen, setFifoOpen] = useState(false);
+  const [fifoPreview, setFifoPreview] = useState<FifoDeletePreview | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     budgetService.getAllCategoriesWithBudget(period.id).then(setCategories);
-    budgetService.getStarterPacks().then(setPacks);
   }, [period.id, refreshTick]);
-
-  const activeCategories = categories.filter((c) => c.is_archived === 0);
-  const archivedCategories = categories.filter((c) => c.is_archived === 1);
-  const packShort = period.starter_pack_id ? (PACK_SHORT_LABEL[period.starter_pack_id] ?? 'Bebas') : 'Bebas';
 
   const handleSaveIncome = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,32 +95,35 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     try {
       await budgetService.updatePlannedIncome(period.id, incomeDraft);
       setIncomeModalOpen(false);
-      await onRefresh(`Plafon bulanan diperbarui ke ${formatRupiah(incomeDraft)}`);
+      await onRefresh(`Pemasukan bulanan diperbarui ke ${formatRupiah(incomeDraft)}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const handleSwitchStarterPack = async () => {
-    setBusy(true);
+  const handleDeletePocket = async (cat: CategoryWithBudget) => {
+    if (cat.linked_tx_count > 0) {
+      onToast(`Hapus dulu ${cat.linked_tx_count} transaksi di menu Transaksi sebelum menghapus "${cat.name}".`);
+      return;
+    }
     try {
-      await budgetService.seedFromStarterPack({
-        periodId: period.id,
-        starterPackId: selectedPackId,
-        replaceExisting: true,
-      });
-      setPackModalOpen(false);
-      await onRefresh('Starter Pack diterapkan (kategori lama aman di arsip)');
-    } finally {
-      setBusy(false);
+      await budgetService.deleteCategory(cat.id, period.id);
+      setCategories(await budgetService.getAllCategoriesWithBudget(period.id));
+      await onRefresh(`Kantong "${cat.name}" dihapus`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal menghapus kantong');
     }
   };
 
-  const handleToggleArchive = async (cat: CategoryWithBudget) => {
-    const nextArchive = cat.is_archived === 0;
-    await budgetService.toggleArchive(cat.id, nextArchive, period.id);
-    setCategories(await budgetService.getAllCategoriesWithBudget(period.id));
-    await onRefresh(nextArchive ? `"${cat.name}" diarsipkan` : `"${cat.name}" dipulihkan ke Kantong aktif`);
+  const handleOpenFifo = async () => {
+    const preview = await budgetService.getFifoDeletePreview(period.id, 3);
+    setFifoPreview(preview);
+    setFifoOpen(true);
+  };
+
+  const handleConfirmFifoDelete = async () => {
+    const deleted = await budgetService.deleteFifoOldestMonths(period.id, 3);
+    await onRefresh(`${deleted.length} bulan terlama berhasil dihapus permanen`);
   };
 
   const handleExportBackup = async () => {
@@ -111,10 +131,10 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     try {
       const payload = await budgetService.exportBackupJson();
       const fileName = await budgetService.saveAndShareBackup(payload);
-      setDataModalOpen(false);
-      await onRefresh(`Backup berhasil disimpan (${fileName})`);
+      setBackupSheetOpen(false);
+      await onRefresh(`Cadangan lokal disimpan (${fileName})`);
     } catch (err) {
-      await onRefresh(err instanceof Error ? err.message : 'Gagal membuat backup JSON');
+      onToast(err instanceof Error ? err.message : 'Gagal membuat cadangan JSON');
     } finally {
       setBusy(false);
     }
@@ -126,172 +146,105 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     setBusy(true);
     try {
       await budgetService.restoreBackupJson(await file.text());
-      setDataModalOpen(false);
-      await onRefresh('Restore JSON berhasil! Seluruh data dipulihkan.');
+      setBackupSheetOpen(false);
+      await onRefresh('Cadangan JSON berhasil dipulihkan');
     } catch (err) {
-      await onRefresh(err instanceof Error ? err.message : 'File backup korup atau tidak valid');
+      onToast(err instanceof Error ? err.message : 'File cadangan tidak valid');
     } finally {
       setBusy(false);
       e.target.value = '';
     }
   };
 
-  const handleLoadDummy = async () => {
+  const handleLoadDemoData = async () => {
     setBusy(true);
     try {
       await budgetService.seedDummyData(period.period_key);
-      setDataModalOpen(false);
-      await onRefresh('Data contoh (5 kantong & 6 transaksi) dimuat ✨');
+      setBackupSheetOpen(false);
+      await onRefresh('Data simulasi 6 bulan dimuat ulang');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleClearData = async (restartOnboarding: boolean) => {
-    setBusy(true);
-    try {
-      await budgetService.clearAllData(restartOnboarding);
-      setConfirmClear(false);
-      setDataModalOpen(false);
-      await onRefresh(
-        restartOnboarding
-          ? 'Data dibersihkan. Yuk mulai anggaran barumu!'
-          : 'Data dibersihkan. Kantong siap dimulai dari nol.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
+  // ==================== SUB-VIEW: LAPORAN (SS 13, 14, 16) ====================
+  if (subView === 'laporan') {
+    return (
+      <TabLaporan
+        period={period}
+        periods={periods}
+        refreshTick={refreshTick}
+        onBackToSettings={() => onSubViewChange('root')}
+        onSwitchPeriod={onSwitchPeriod}
+        onExportReport={onExportReport}
+      />
+    );
+  }
 
-  return (
-    <div className="sb-container space-y-5 animate-fade-slide">
-      {/* Compact Header with Quick Tour Icon */}
-      <div className="flex items-center justify-between gap-3">
+  // ==================== SUB-VIEW: FORMULA ANGGARAN (SS 02) ====================
+  if (subView === 'formula') {
+    return (
+      <Onboarding
+        onCompleted={() => onSubViewChange('root')}
+        fromSettings={{
+          periodId: period.id,
+          plannedIncome: period.planned_income,
+          currentPackId: period.starter_pack_id,
+          onBackToSettings: () => onSubViewChange('root'),
+          onApplied: async (msg) => {
+            onSubViewChange('root');
+            await onRefresh(msg);
+          },
+        }}
+      />
+    );
+  }
+
+  // ==================== SUB-VIEW: APLIKASI & DATA (SS 11) ====================
+  if (subView === 'aplikasi-data') {
+    return (
+      <div className="sb-container space-y-4 animate-fade-slide">
+        <div>
+          <button type="button" onClick={() => onSubViewChange('root')} className="sb-pill-back">
+            <ArrowLeft size={14} /> Pengaturan
+          </button>
+        </div>
+
         <div>
           <h1 className="font-extrabold tracking-tight" style={{ fontSize: 'var(--text-title)' }}>
-            Pengaturan
+            Aplikasi &amp; Data
           </h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-            Simpel, rapi, dan 100% milikmu ✨
+            Panduan, tampilan, navigasi &amp; pengelolaan data lokal
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onReplayTour}
-          aria-label="Ulangi Panduan Aplikasi"
-          title="Panduan Singkat"
-          className="w-10 h-10 rounded-xl border inline-flex items-center justify-center cursor-pointer sb-card-press shrink-0"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--accent-primary)',
-          }}
-        >
-          <Compass size={18} />
-        </button>
-      </div>
-
-      {/* Group 1: Anggaran Utama */}
-      <section className="space-y-2">
-        <h2
-          className="text-[11px] font-extrabold tracking-wider uppercase px-1"
-          style={{ color: 'var(--ink-secondary)' }}
-        >
-          Anggaran Utama
-        </h2>
-
         <div className="sb-card overflow-hidden divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-          {/* Plafon Bulanan */}
+          {/* 1. Lihat Panduan Penggunaan */}
           <button
             type="button"
-            onClick={() => {
-              setIncomeDraft(period.planned_income);
-              setIncomeModalOpen(true);
-            }}
+            onClick={onReplayTour}
             className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+                style={{ backgroundColor: 'rgba(14, 165, 233, 0.14)', color: '#0284C7' }}
               >
-                <Wallet size={17} />
+                <Compass size={17} />
               </span>
-              <span className="text-[14px] font-bold truncate">Plafon Bulanan</span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Lihat Panduan Penggunaan</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  Tampilkan lagi 4 langkah panduan cepat
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="currency-num text-[13px] font-extrabold">{formatRupiah(period.planned_income)}</span>
-              <ChevronRight size={16} style={{ color: 'var(--ink-secondary)' }} />
-            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* Kantong & Arsip */}
-          <button
-            type="button"
-            onClick={() => setManageModalOpen(true)}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
-              >
-                <Layers size={17} />
-              </span>
-              <span className="text-[14px] font-bold truncate">Kantong &amp; Arsip</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {activeCategories.length} aktif
-                {archivedCategories.length > 0 ? ` · ${archivedCategories.length} arsip` : ''}
-              </span>
-              <ChevronRight size={16} style={{ color: 'var(--ink-secondary)' }} />
-            </div>
-          </button>
-
-          {/* Starter Pack */}
-          <button
-            type="button"
-            onClick={() => setPackModalOpen(true)}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
-              >
-                <Sparkles size={17} />
-              </span>
-              <span className="text-[14px] font-bold truncate">Starter Pack</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
-                style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--ink-secondary)' }}
-              >
-                {packShort}
-              </span>
-              <ChevronRight size={16} style={{ color: 'var(--ink-secondary)' }} />
-            </div>
-          </button>
-        </div>
-      </section>
-
-      {/* Group 2: Tampilan & Data */}
-      <section className="space-y-2">
-        <h2
-          className="text-[11px] font-extrabold tracking-wider uppercase px-1"
-          style={{ color: 'var(--ink-secondary)' }}
-        >
-          Tampilan &amp; Data
-        </h2>
-
-        <div className="sb-card overflow-hidden divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-          {/* Mode Gelap Toggle Switch */}
+          {/* 2. Mode Tampilan */}
           <button
             type="button"
             role="switch"
@@ -303,179 +256,118 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{
-                  backgroundColor: 'rgba(124, 58, 237, 0.12)',
-                  color: '#7C3AED',
-                }}
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
               >
-                {themeMode === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
+                {themeMode === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
               </span>
-              <span className="text-[14px] font-bold truncate">Mode Gelap</span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Mode Tampilan</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  {themeMode === 'dark' ? 'Mode Gelap Aktif' : 'Mode Terang Aktif'}
+                </div>
+              </div>
             </div>
-
-            <span
-              className="w-11 h-6 rounded-full p-0.5 transition-colors inline-flex items-center shrink-0"
-              style={{
-                backgroundColor: themeMode === 'dark' ? 'var(--accent-primary)' : 'var(--border-subtle)',
-              }}
-            >
-              <span
-                className="w-5 h-5 rounded-full bg-white shadow-sm transition-transform"
-                style={{
-                  transform: themeMode === 'dark' ? 'translateX(20px)' : 'translateX(0px)',
-                }}
-              />
-            </span>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* Backup & Data (JSON, Dummy, Reset) */}
+          {/* 3. Gaya Navigasi */}
           <button
             type="button"
-            onClick={() => {
-              setConfirmClear(false);
-              setDataModalOpen(true);
-            }}
+            onClick={() => setNavStyleOpen(true)}
             className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'rgba(8, 145, 178, 0.12)', color: '#0891B2' }}
+                style={{ backgroundColor: 'rgba(124, 58, 237, 0.14)', color: '#7C3AED' }}
               >
-                <Database size={17} />
+                <LayoutGrid size={17} />
               </span>
-              <span className="text-[14px] font-bold truncate">Backup &amp; Data</span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {isDummyData && (
-                <span
-                  className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                  style={{
-                    backgroundColor: 'var(--status-warning-soft)',
-                    color: 'var(--status-warning)',
-                  }}
-                >
-                  Dummy
-                </span>
-              )}
-              <span className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                JSON · Reset
-              </span>
-              <ChevronRight size={16} style={{ color: 'var(--ink-secondary)' }} />
-            </div>
-          </button>
-        </div>
-      </section>
-
-      {/* Minimal Privacy & Developer Credit Footer */}
-      <div
-        className="pt-2 flex flex-col items-center gap-1.5 text-[11px] font-medium"
-        style={{ color: 'var(--ink-secondary)' }}
-      >
-        <div className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={14} style={{ color: 'var(--accent-primary)' }} />
-          <span>100% Offline-First • Data aman lokal di perangkat</span>
-        </div>
-        <a
-          href="https://www.linkedin.com/in/muhammad-irfansyahfalah/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold transition-opacity hover:opacity-80 active:opacity-60"
-          style={{ color: 'var(--accent-primary)' }}
-        >
-          <span>Developed by Nura</span>
-          <ExternalLink size={11} />
-        </a>
-      </div>
-
-      {/* Hidden file picker for Restore JSON */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/json,.json"
-        onChange={handleRestoreFile}
-        className="hidden"
-      />
-
-      {/* Modal 1: Plafon Bulanan */}
-      <BottomSheet open={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Plafon Bulanan">
-        <form onSubmit={handleSaveIncome} className="space-y-4">
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            Acuan anggaran untuk siklus tanggal 1–31 bulan ini. Isi Rp 0 bila penghasilan fluktuatif.
-          </p>
-          <div
-            className="rounded-2xl p-3 border flex items-center gap-1.5"
-            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
-          >
-            <span className="text-sm font-bold" style={{ color: 'var(--ink-secondary)' }}>
-              Rp
-            </span>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={formatNumberInput(incomeDraft)}
-              onChange={(e) => setIncomeDraft(parseRupiahInput(e.target.value))}
-              placeholder="0"
-              className="currency-num w-full text-lg font-extrabold bg-transparent outline-none"
-            />
-          </div>
-          <button type="submit" disabled={busy} className="sb-btn sb-btn-primary w-full disabled:opacity-50">
-            Simpan Plafon
-          </button>
-        </form>
-      </BottomSheet>
-
-      {/* Modal 2: Ganti Starter Pack */}
-      <BottomSheet open={packModalOpen} onClose={() => setPackModalOpen(false)} title="Pilih Starter Pack">
-        <div className="space-y-3">
-          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            Kategori aktif saat ini akan diarsipkan secara aman (riwayat transaksi tidak hilang).
-          </p>
-          {packs.map((pack) => {
-            const active = selectedPackId === pack.id;
-            return (
-              <button
-                key={pack.id}
-                type="button"
-                onClick={() => setSelectedPackId(pack.id)}
-                className="w-full sb-card p-3.5 text-left cursor-pointer"
-                style={{
-                  borderWidth: active ? '2px' : '1px',
-                  borderColor: active ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                }}
-              >
-                <div className="text-[10px] font-bold mb-1" style={{ color: 'var(--accent-primary)' }}>
-                  {pack.research_badge}
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Gaya Navigasi</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  {NAV_STYLE_LABELS[navStyle]}
                 </div>
-                <div className="text-sm font-extrabold">{pack.name}</div>
-                <div className="text-xs mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-                  {pack.subtitle}
-                </div>
-              </button>
-            );
-          })}
+              </div>
+            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+          </button>
+
+          {/* 4. Simpan Cadangan Data */}
           <button
             type="button"
-            disabled={busy}
-            onClick={handleSwitchStarterPack}
-            className="sb-btn sb-btn-primary w-full mt-2 disabled:opacity-50"
+            onClick={() => setBackupSheetOpen(true)}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+            style={{ borderColor: 'var(--border-subtle)' }}
           >
-            {busy ? 'Menerapkan...' : 'Terapkan Starter Pack'}
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+              >
+                <Download size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Simpan Cadangan Data</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  Simpan cadangan data lokalmu
+                </div>
+              </div>
+            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+          </button>
+
+          {/* 5. Hapus Data (FIFO 3 Bulan) */}
+          <button
+            type="button"
+            onClick={handleOpenFifo}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--status-over-soft)', color: 'var(--status-over)' }}
+              >
+                <Trash2 size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Hapus Data</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  Menghapus data keuangan bulanan
+                </div>
+              </div>
+            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
         </div>
-      </BottomSheet>
 
-      {/* Modal 3: Backup, Data Dummy & Reset (Unified Clean Sheet) */}
-      <BottomSheet
-        open={dataModalOpen}
-        onClose={() => {
-          setConfirmClear(false);
-          setDataModalOpen(false);
-        }}
-        title="Backup & Data"
-      >
-        {!confirmClear ? (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleRestoreFile}
+          className="hidden"
+        />
+
+        {/* SS 12: Sheet Gaya Navigasi */}
+        <NavStyleSheet
+          open={navStyleOpen}
+          currentStyle={navStyle}
+          onSelect={(style) => {
+            void onChangeNavStyle(style);
+          }}
+          onClose={() => setNavStyleOpen(false)}
+        />
+
+        {/* Sheet Cadangan Lokal (JSON Backup / Restore / Reload Demo) */}
+        <BottomSheet
+          open={backupSheetOpen}
+          onClose={() => setBackupSheetOpen(false)}
+          title="Simpan Cadangan Data"
+          subtitle="Cadangkan atau pulihkan database lokal (.json)"
+        >
           <div className="space-y-2.5">
             <button
               type="button"
@@ -485,17 +377,14 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             >
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{
-                  backgroundColor: 'var(--status-savings-soft)',
-                  color: 'var(--status-savings)',
-                }}
+                style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
               >
                 <Download size={17} />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold">Unduh Backup (JSON)</div>
+              <div>
+                <div className="text-xs font-extrabold">Unduh Cadangan (JSON)</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Simpan atau bagikan cadangan lokalmu
+                  Simpan file sakubebas-backup.json ke perangkat
                 </div>
               </div>
             </button>
@@ -512,10 +401,10 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
               >
                 <Upload size={17} />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold">Pulihkan Backup (JSON)</div>
+              <div>
+                <div className="text-xs font-extrabold">Pulihkan dari Cadangan (JSON)</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Impor dari file sakubebas-backup.json
+                  Impor ulang data dari file backup lokalmu
                 </div>
               </div>
             </button>
@@ -523,95 +412,254 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <button
               type="button"
               disabled={busy}
-              onClick={handleLoadDummy}
+              onClick={handleLoadDemoData}
               className="sb-card sb-card-press w-full p-3.5 flex items-center gap-3 text-left cursor-pointer disabled:opacity-50"
             >
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{
-                  backgroundColor: 'var(--status-warning-soft)',
-                  color: 'var(--status-warning)',
-                }}
+                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
               >
                 <RotateCcw size={17} />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold">Muat Data Contoh (Dummy)</div>
+              <div>
+                <div className="text-xs font-extrabold">Muat Data Simulasi (6 Bulan)</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Isi 5 kantong &amp; 6 transaksi simulasi
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setConfirmClear(true)}
-              className="sb-card sb-card-press w-full p-3.5 flex items-center gap-3 text-left cursor-pointer disabled:opacity-50"
-              style={{ borderColor: 'rgba(225, 29, 72, 0.25)' }}
-            >
-              <span
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-over-soft)', color: 'var(--status-over)' }}
-              >
-                <Trash2 size={17} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-extrabold" style={{ color: 'var(--status-over)' }}>
-                  Hapus Semua Data
-                </div>
-                <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Bersihkan data dummy &amp; mulai dari awal
+                  Isi contoh 6 bulan lengkap untuk eksplorasi fitur
                 </div>
               </div>
             </button>
           </div>
-        ) : (
-          <div className="space-y-3.5 animate-fade-slide">
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-              Yakin hapus seluruh kantong, transaksi, dan riwayat di perangkat ini?
-            </p>
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleClearData(true)}
-                className="sb-btn w-full disabled:opacity-50"
-                style={{ backgroundColor: 'var(--status-over)', color: '#FFFFFF' }}
-              >
-                Hapus &amp; Mulai Onboarding Baru
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => handleClearData(false)}
-                className="sb-btn w-full border disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--ink-primary)',
-                }}
-              >
-                Hapus &amp; Kosongkan Kantong
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmClear(false)}
-                className="w-full py-2 text-xs font-semibold cursor-pointer"
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                Batal
-              </button>
+        </BottomSheet>
+
+        {/* SS 18: Hapus Data FIFO (3 Bulan Terlama) */}
+        <FifoDeleteModal
+          open={fifoOpen}
+          preview={fifoPreview}
+          onClose={() => setFifoOpen(false)}
+          onConfirmDelete={handleConfirmFifoDelete}
+        />
+      </div>
+    );
+  }
+
+  // ==================== ROOT: PENGATURAN 1-LAYAR (SS 10) ====================
+  return (
+    <div className="sb-container space-y-4 animate-fade-slide">
+      <h1 className="font-extrabold tracking-tight" style={{ fontSize: 'var(--text-title)' }}>
+        Pengaturan
+      </h1>
+
+      {/* 5 Menu Ringkas dalam 1 Kartu */}
+      <div className="sb-card overflow-hidden divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+        {/* 1. Pemasukan Bulanan */}
+        <button
+          type="button"
+          onClick={() => {
+            setIncomeDraft(period.planned_income);
+            setIncomeModalOpen(true);
+          }}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+            >
+              <Wallet size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Pemasukan Bulanan</div>
+              <div className="currency-num text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                {formatRupiah(period.planned_income)} / bulan
+              </div>
             </div>
           </div>
-        )}
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+
+        {/* 2. Formula Anggaran */}
+        <button
+          type="button"
+          onClick={() => onSubViewChange('formula')}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+            >
+              <Sparkles size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Formula Anggaran</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                50/30/20, OJK 40/30/20/10, atau Custom
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+
+        {/* 3. Kantong (Custom Money Pouch $ Icon) */}
+        <button
+          type="button"
+          onClick={() => setManageModalOpen(true)}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
+            >
+              <AppIcon name="pouch" size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Kantong</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                {categories.length} kantong aktif
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+
+        {/* 4. Laporan */}
+        <button
+          type="button"
+          onClick={() => onSubViewChange('laporan')}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'rgba(37, 99, 235, 0.12)', color: '#2563EB' }}
+            >
+              <BarChart3 size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Laporan</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                Ringkasan uang bulan ini
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+
+        {/* 5. Aplikasi & Data */}
+        <button
+          type="button"
+          onClick={() => onSubViewChange('aplikasi-data')}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'rgba(124, 58, 237, 0.12)', color: '#7C3AED' }}
+            >
+              <Settings2 size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Aplikasi &amp; Data</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                Panduan, tampilan, navigasi &amp; data
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+      </div>
+
+      {/* Data Locked Card (SS 10) */}
+      <div
+        className="rounded-[20px] p-3.5 border flex items-center gap-3"
+        style={{
+          backgroundColor: 'var(--status-savings-soft)',
+          borderColor: 'rgba(5, 150, 105, 0.22)',
+        }}
+      >
+        <span
+          className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+          style={{ backgroundColor: 'rgba(5, 150, 105, 0.16)', color: 'var(--status-savings)' }}
+        >
+          <Lock size={16} />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[13px] font-extrabold" style={{ color: 'var(--ink-primary)' }}>
+            Data Locked
+          </div>
+          <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+            Tersimpan lokal &amp; aman di perangkatmu
+          </div>
+        </div>
+      </div>
+
+      {/* Created by Nura Footer Pill (SS 10) */}
+      <div className="pt-1 flex justify-center">
+        <a
+          href="https://www.linkedin.com/in/muhammad-irfansyahfalah/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[11px] font-semibold transition-opacity hover:opacity-80"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--ink-secondary)',
+          }}
+        >
+          <span>Created by</span>
+          <span
+            className="px-1 py-0.2 rounded text-[9.5px] font-extrabold text-white leading-tight"
+            style={{ backgroundColor: '#0A66C2' }}
+          >
+            in
+          </span>
+          <strong style={{ color: 'var(--ink-primary)' }}>Nura</strong>
+          <ExternalLink size={11} />
+        </a>
+      </div>
+
+      {/* Modal: Pemasukan Bulanan */}
+      <BottomSheet open={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Pemasukan Bulanan">
+        <form onSubmit={handleSaveIncome} className="space-y-4">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            Acuan pemasukan utama untuk periode bulan ini. Isi Rp 0 bila penghasilan tidak tetap.
+          </p>
+          <div
+            className="rounded-2xl p-3.5 border flex items-center gap-1.5"
+            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
+          >
+            <span className="text-sm font-bold" style={{ color: 'var(--ink-secondary)' }}>
+              Rp
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={formatNumberInput(incomeDraft)}
+              onChange={(e) => setIncomeDraft(parseRupiahInput(e.target.value))}
+              placeholder="0"
+              className="currency-num w-full text-lg font-extrabold bg-transparent outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="sb-btn sb-btn-primary w-full rounded-2xl disabled:opacity-50"
+          >
+            Simpan Pemasukan
+          </button>
+        </form>
       </BottomSheet>
 
-      {/* Modal 4: Kelola Kategori & Arsip */}
+      {/* SS 17: Manajemen Kantong Terpusat */}
       <ManageCategoriesModal
         open={manageModalOpen}
-        activeCategories={activeCategories}
-        archivedCategories={archivedCategories}
+        activeCategories={categories}
         onClose={() => setManageModalOpen(false)}
         onAddNew={() => {
           setEditingCat(null);
@@ -621,9 +669,10 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
           setEditingCat(cat);
           setCategoryFormOpen(true);
         }}
-        onToggleArchive={handleToggleArchive}
+        onDelete={handleDeletePocket}
       />
 
+      {/* SS 08: Ubah / Tambah Kantong */}
       <CategoryFormModal
         open={categoryFormOpen}
         periodId={period.id}

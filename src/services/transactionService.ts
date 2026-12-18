@@ -4,13 +4,16 @@ import { getDatabase } from '../db/database';
 import type {
   ActualCashflow,
   BudgetPeriod,
+  FinancialAnalysis,
+  HealthStatusLabel,
+  MonthlyTrendItem,
   NatureBreakdownItem,
   TagRecord,
   TransactionListItem,
   TransactionRecord,
   TransactionType,
 } from '../types/budget';
-import { normalizeTagName } from '../utils/format';
+import { distributePercentagesTo100, formatRupiah, getPeriodBounds, normalizeTagName } from '../utils/format';
 
 import { sanitizeIsoDate, sanitizeRupiahAmount } from './validators';
 
@@ -46,7 +49,7 @@ export const transactionService = {
     const db = await getDatabase();
     const safeAmount = sanitizeRupiahAmount(params.amount, false);
     if (params.type === 'EXPENSE' && !params.categoryId) {
-      throw new Error('Pilih kantong kategori untuk pengeluaran');
+      throw new Error('Pilih kantong untuk pengeluaran');
     }
 
     const txId = uuidv4();
@@ -54,6 +57,34 @@ export const transactionService = {
     const cleanNote = params.note?.trim() || null;
 
     await db.transaction(async () => {
+      // Anti-Saldo-Minus Rule (v3.0 Spec Page 10)
+      if (params.type === 'EXPENSE' && params.categoryId) {
+        const balanceRows = await db.query<{ allocated_amount: number; total_spent: number }>(
+          `SELECT
+             cb.allocated_amount,
+             COALESCE((
+               SELECT SUM(t.amount)
+               FROM transactions t
+               WHERE t.period_id = cb.period_id
+                 AND t.category_id = cb.category_id
+                 AND t.type = 'EXPENSE'
+                 AND t.deleted_at IS NULL
+             ), 0) AS total_spent
+           FROM category_budgets cb
+           JOIN categories c ON c.id = cb.category_id
+           WHERE cb.period_id = ? AND cb.category_id = ? AND c.is_archived = 0 AND c.deleted_at IS NULL`,
+          [params.periodId, params.categoryId],
+        );
+
+        if (!balanceRows[0]) {
+          throw new Error('Kantong anggaran tidak ditemukan pada periode ini');
+        }
+        const remaining = Math.max(0, Number(balanceRows[0].allocated_amount) - Number(balanceRows[0].total_spent));
+        if (safeAmount > remaining) {
+          throw new Error(`Nominal melebihi sisa kantong (Tersisa ${formatRupiah(remaining)})`);
+        }
+      }
+
       await db.run(
         `INSERT INTO transactions (id, period_id, category_id, type, amount, transaction_date, note)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -88,7 +119,12 @@ export const transactionService = {
 
   async queryTransactions(
     periodId: string,
-    filters?: { search?: string; type?: 'ALL' | TransactionType; tag?: string | null },
+    filters?: {
+      search?: string;
+      type?: 'ALL' | TransactionType;
+      categoryId?: string | 'ALL' | 'INCOME';
+      tag?: string | null;
+    },
   ): Promise<TransactionListItem[]> {
     const db = await getDatabase();
     const conditions: string[] = ['t.period_id = ?', 't.deleted_at IS NULL'];
@@ -97,6 +133,15 @@ export const transactionService = {
     if (filters?.type && filters.type !== 'ALL') {
       conditions.push('t.type = ?');
       params.push(filters.type);
+    }
+
+    if (filters?.categoryId && filters.categoryId !== 'ALL') {
+      if (filters.categoryId === 'INCOME') {
+        conditions.push("t.type = 'INCOME'");
+      } else {
+        conditions.push('t.category_id = ?');
+        params.push(filters.categoryId);
+      }
     }
 
     if (filters?.search && filters.search.trim().length > 0) {
@@ -167,8 +212,8 @@ export const transactionService = {
     const db = await getDatabase();
     const [periods, rows] = await Promise.all([
       db.query<BudgetPeriod>('SELECT * FROM budget_periods WHERE id = ?', [periodId]),
-      db.query<{ type: TransactionType; total: number }>(
-        `SELECT type, COALESCE(SUM(amount), 0) AS total
+      db.query<{ type: TransactionType; total: number; cnt: number }>(
+        `SELECT type, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt
          FROM transactions WHERE period_id = ? AND deleted_at IS NULL GROUP BY type`,
         [periodId],
       ),
@@ -177,9 +222,17 @@ export const transactionService = {
     const plannedIncome = Number(periods[0]?.planned_income ?? 0);
     let extraIncome = 0;
     let totalExpense = 0;
+    let expenseCount = 0;
+    let incomeCount = 0;
     for (const row of rows) {
-      if (row.type === 'INCOME') extraIncome = Number(row.total);
-      if (row.type === 'EXPENSE') totalExpense = Number(row.total);
+      if (row.type === 'INCOME') {
+        extraIncome = Number(row.total);
+        incomeCount = Number(row.cnt);
+      }
+      if (row.type === 'EXPENSE') {
+        totalExpense = Number(row.total);
+        expenseCount = Number(row.cnt);
+      }
     }
 
     const totalIncome = plannedIncome + extraIncome;
@@ -188,6 +241,8 @@ export const transactionService = {
       extra_income: extraIncome,
       total_income: totalIncome,
       total_expense: totalExpense,
+      expense_count: expenseCount,
+      income_count: incomeCount,
       net_balance: totalIncome - totalExpense,
     };
   },
@@ -209,15 +264,172 @@ export const transactionService = {
       [periodId],
     );
 
-    const total = rows.reduce((sum, r) => sum + Number(r.amount), 0);
+    const amounts = rows.map((r) => Number(r.amount));
+    const total = amounts.reduce((sum, a) => sum + a, 0);
     if (total === 0) return [];
 
-    return rows.map((row) => ({
+    // Largest-remainder rounding guarantees exact 100% total (v3.0 Spec SS 14)
+    const percents = distributePercentagesTo100(amounts);
+
+    return rows.map((row, idx) => ({
       code: row.code,
       label: row.label,
       color_hex: row.color_hex,
-      amount: Number(row.amount),
-      percent: Math.round((Number(row.amount) / total) * 100),
+      amount: amounts[idx],
+      percent: percents[idx],
     }));
+  },
+
+  async getFinancialAnalysis(periodId: string): Promise<FinancialAnalysis> {
+    const db = await getDatabase();
+    const [periodRows, cashflow, catSpendRows, allPeriods] = await Promise.all([
+      db.query<BudgetPeriod>('SELECT * FROM budget_periods WHERE id = ?', [periodId]),
+      this.getActualCashflow(periodId),
+      db.query<{
+        id: string;
+        name: string;
+        bucket_nature_code: string | null;
+        allocated_amount: number;
+        total_spent: number;
+      }>(
+        `SELECT
+           c.id, c.name, c.bucket_nature_code, cb.allocated_amount,
+           COALESCE((
+             SELECT SUM(t.amount)
+             FROM transactions t
+             WHERE t.period_id = cb.period_id AND t.category_id = cb.category_id AND t.type = 'EXPENSE' AND t.deleted_at IS NULL
+           ), 0) AS total_spent
+         FROM category_budgets cb
+         JOIN categories c ON c.id = cb.category_id
+         WHERE cb.period_id = ? AND c.is_archived = 0 AND c.deleted_at IS NULL`,
+        [periodId],
+      ),
+      db.query<BudgetPeriod>('SELECT * FROM budget_periods ORDER BY period_key ASC'),
+    ]);
+
+    const activePeriod = periodRows[0];
+    if (!activePeriod) throw new Error('Periode tidak ditemukan');
+
+    const bounds = getPeriodBounds(activePeriod.period_key);
+    const totalPockets = catSpendRows.length;
+    const safePockets = catSpendRows.filter((c) => Number(c.total_spent) <= Number(c.allocated_amount)).length;
+
+    const savingsAmount = catSpendRows
+      .filter((c) => c.bucket_nature_code === 'SAVINGS')
+      .reduce((sum, c) => sum + Number(c.total_spent), 0);
+
+    const savingsRatio = cashflow.total_income > 0 ? Math.round((savingsAmount / cashflow.total_income) * 100) : 0;
+    const remainingRatio =
+      cashflow.total_income > 0 ? Math.max(0, Math.round((cashflow.net_balance / cashflow.total_income) * 100)) : 0;
+
+    // Health Score (0-100): Savings (35pts @ >=20%) + Remaining (35pts @ >=25%) + Safe pockets (30pts)
+    const savingsPts = Math.min(35, Math.round((savingsRatio / 20) * 35));
+    const remainingPts = Math.min(35, Math.round((remainingRatio / 25) * 35));
+    const pocketPts = totalPockets > 0 ? Math.round((safePockets / totalPockets) * 30) : 30;
+    const score = Math.min(100, Math.max(0, savingsPts + remainingPts + pocketPts));
+
+    let status: HealthStatusLabel = 'Sehat';
+    if (score < 35) status = 'Kritis';
+    else if (score < 55) status = 'Perhatian';
+    else if (score < 75) status = 'Cukup';
+
+    const dailyAverage = Math.round(cashflow.total_expense / bounds.lastDay);
+
+    // 6-Month Trend ending at activePeriod (chronological)
+    const activeIdx = allPeriods.findIndex((p) => p.id === activePeriod.id);
+    const sliceStart = Math.max(0, activeIdx - 5);
+    const windowPeriods = activeIdx >= 0 ? allPeriods.slice(sliceStart, activeIdx + 1) : [activePeriod];
+
+    const periodIds = windowPeriods.map((p) => p.id);
+    const placeholders = periodIds.map(() => '?').join(',');
+    const periodAggs =
+      periodIds.length > 0
+        ? await db.query<{ period_id: string; type: string; total: number }>(
+            `SELECT period_id, type, COALESCE(SUM(amount), 0) AS total
+             FROM transactions
+             WHERE period_id IN (${placeholders}) AND deleted_at IS NULL
+             GROUP BY period_id, type`,
+            periodIds,
+          )
+        : [];
+
+    const expenseByPeriod = new Map<string, number>();
+    const incomeByPeriod = new Map<string, number>();
+    for (const row of periodAggs) {
+      if (row.type === 'EXPENSE') expenseByPeriod.set(row.period_id, Number(row.total));
+      if (row.type === 'INCOME') incomeByPeriod.set(row.period_id, Number(row.total));
+    }
+
+    const trend6Months: MonthlyTrendItem[] = windowPeriods.map((p) => {
+      const pb = getPeriodBounds(p.period_key);
+      return {
+        period_id: p.id,
+        period_key: p.period_key,
+        short_label: pb.monthTitleShort,
+        display_label: pb.displayLabel,
+        total_expense: expenseByPeriod.get(p.id) ?? 0,
+        total_income: Number(p.planned_income) + (incomeByPeriod.get(p.id) ?? 0),
+        is_active: p.id === activePeriod.id,
+      };
+    });
+
+    // Previous month comparison
+    const prevItem = trend6Months.length >= 2 ? trend6Months[trend6Months.length - 2] : null;
+    let vsLastMonthPercent: number | null = null;
+    let vsLastMonthDiff: number | null = null;
+    let prevMonthLabel: string | null = null;
+
+    if (prevItem && prevItem.total_expense > 0) {
+      prevMonthLabel = prevItem.display_label;
+      vsLastMonthDiff = cashflow.total_expense - prevItem.total_expense;
+      vsLastMonthPercent = Math.round((vsLastMonthDiff / prevItem.total_expense) * 100);
+    }
+
+    // Top spending category
+    const sortedCats = [...catSpendRows].sort((a, b) => Number(b.total_spent) - Number(a.total_spent));
+    const topCat = sortedCats[0] && Number(sortedCats[0].total_spent) > 0 ? sortedCats[0] : null;
+    const topCategoryName = topCat?.name ?? null;
+    const topCategoryAmount = topCat ? Number(topCat.total_spent) : 0;
+    const topCategoryPercent =
+      topCat && cashflow.total_expense > 0 ? Math.round((topCategoryAmount / cashflow.total_expense) * 100) : 0;
+
+    const summaryText = `Diukur dari rasio tabungan (${savingsRatio}%), sisa saldo (${remainingRatio}%), & ${safePockets}/${totalPockets} kantong aman.`;
+
+    const insights: string[] = [];
+    if (topCategoryName) {
+      insights.push(
+        `Pengeluaran terbesar di ${topCategoryName} (${formatRupiah(topCategoryAmount)} · ${topCategoryPercent}%).`,
+      );
+    }
+    if (vsLastMonthDiff !== null && prevMonthLabel) {
+      if (vsLastMonthDiff < 0) {
+        insights.push(`Lebih hemat ${formatRupiah(Math.abs(vsLastMonthDiff))} dibanding ${prevMonthLabel}.`);
+      } else if (vsLastMonthDiff > 0) {
+        insights.push(`Lebih tinggi ${formatRupiah(vsLastMonthDiff)} dibanding ${prevMonthLabel}.`);
+      } else {
+        insights.push(`Pengeluaran sama persis dengan ${prevMonthLabel}.`);
+      }
+    }
+
+    return {
+      score,
+      status,
+      savings_amount: savingsAmount,
+      savings_ratio: savingsRatio,
+      remaining_ratio: remainingRatio,
+      safe_pockets_count: safePockets,
+      total_pockets_count: totalPockets,
+      daily_average: dailyAverage,
+      days_in_month: bounds.lastDay,
+      vs_last_month_percent: vsLastMonthPercent,
+      vs_last_month_diff: vsLastMonthDiff,
+      prev_month_label: prevMonthLabel,
+      top_category_name: topCategoryName,
+      top_category_amount: topCategoryAmount,
+      top_category_percent: topCategoryPercent,
+      summary_text: summaryText,
+      insights,
+      trend_6_months: trend6Months,
+    };
   },
 };

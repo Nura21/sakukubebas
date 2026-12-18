@@ -163,7 +163,7 @@ INSERT OR IGNORE INTO starter_packs (id, name, subtitle, is_custom, research_bad
 INSERT OR IGNORE INTO starter_pack_items (id, starter_pack_id, default_name, default_icon, default_color_hex, default_percent, bucket_nature_code, sort_order) VALUES
   ('spi_50_needs', 'pack_50_30_20', 'Kebutuhan Pokok', 'home', '#2563EB', 50, 'NEEDS', 1),
   ('spi_50_wants', 'pack_50_30_20', 'Keinginan & Gaya Hidup', 'coffee', '#D97706', 30, 'WANTS', 2),
-  ('spi_50_savings', 'pack_50_30_20', 'Tabungan & Investasi', 'piggy', '#10B981', 20, 'SAVINGS', 3),
+  ('spi_50_savings', 'pack_50_30_20', 'Tabungan & Masa Depan', 'piggy', '#10B981', 20, 'SAVINGS', 3),
   ('spi_ojk_savings', 'pack_40_30_20_10', 'Tabungan & Investasi', 'piggy', '#10B981', 20, 'SAVINGS', 1),
   ('spi_ojk_social', 'pack_40_30_20_10', 'Dana Sosial & Keluarga', 'heart', '#7C3AED', 10, 'SOCIAL', 2),
   ('spi_ojk_debt', 'pack_40_30_20_10', 'Cicilan & Kewajiban', 'card', '#E11D48', 30, 'NEEDS', 3),
@@ -181,6 +181,7 @@ INSERT OR IGNORE INTO tags (id, name, color_hex) VALUES
 INSERT OR IGNORE INTO app_settings (key, value) VALUES
   ('schema_version', '1'),
   ('theme_mode', 'light'),
+  ('nav_style', 'classic'),
   ('has_seen_tour', '0'),
   ('has_seen_reallocate_tip', '0'),
   ('has_completed_onboarding', '0');

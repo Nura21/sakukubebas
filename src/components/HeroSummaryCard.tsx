@@ -1,98 +1,173 @@
-import React from 'react';
+import { ArrowUpRight, ChevronDown, ChevronUp, Wallet } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import type { PeriodDashboard } from '../types/budget';
 import { formatRupiah } from '../utils/format';
 
 interface HeroSummaryCardProps {
   dashboard: PeriodDashboard;
+  expanded: boolean;
+  onToggleExpand: () => void;
 }
 
-function getWalletMood(dashboard: PeriodDashboard): { emoji: string; label: string } {
-  if (dashboard.categories.length === 0) {
-    return { emoji: '🐣', label: 'Yuk isi kantong pertamamu!' };
-  }
-  if (dashboard.remaining_budget < 0 || dashboard.has_over_budget) {
-    return { emoji: '🫠', label: 'Ada yg meleset dikit, geser yuk!' };
-  }
-  if (dashboard.used_percent >= 80) {
-    return { emoji: '🫣', label: 'Mulai tipis nih, pelan-pelan ya' };
-  }
-  if (dashboard.used_percent >= 50) {
-    return { emoji: '✨', label: 'Masih aman terkendali!' };
-  }
-  return { emoji: '😎', label: 'Dompet masih santuy banget!' };
+function useCountUp(target: number, durationMs = 420): number {
+  const [display, setDisplay] = useState(target);
+  const prevRef = useRef(target);
+
+  useEffect(() => {
+    const startVal = prevRef.current;
+    prevRef.current = target;
+    if (startVal === target || typeof window === 'undefined' || !window.requestAnimationFrame) {
+      setDisplay(target);
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(startVal + (target - startVal) * eased));
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target, durationMs]);
+
+  return display;
 }
 
-export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({ dashboard }) => {
-  const barPercent = Math.min(100, Math.max(0, dashboard.used_percent));
-  const mood = getWalletMood(dashboard);
+export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({ dashboard, expanded, onToggleExpand }) => {
+  const animatedRemaining = useCountUp(dashboard.remaining_budget, 420);
+  const [barReady, setBarReady] = useState(false);
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setBarReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, [dashboard.period.id]);
+
+  const barPercent = barReady ? Math.min(100, Math.max(0, dashboard.used_percent)) : 0;
 
   return (
-    <section
-      className="rounded-2xl p-4 shadow-md border relative overflow-hidden"
-      style={{
-        backgroundColor: 'var(--hero-bg)',
-        color: 'var(--hero-ink)',
-        borderColor: 'rgba(255,255,255,0.08)',
-      }}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
-          Sisa Anggaran Bulan Ini
-        </span>
-        <span
-          className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
-          style={{ backgroundColor: 'rgba(129, 140, 248, 0.22)', color: '#C7D2FE' }}
-        >
-          {dashboard.used_percent}% terpakai
-        </span>
-      </div>
+    <section className="sb-hero-vault p-4.5">
+      {/* Subtle decorative vault watermark */}
+      <svg
+        aria-hidden="true"
+        width="124"
+        height="124"
+        viewBox="0 0 120 120"
+        className="pointer-events-none absolute -right-4 top-2 opacity-[0.08]"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="2.5"
+      >
+        <circle cx="60" cy="60" r="46" />
+        <circle cx="60" cy="60" r="32" />
+        <path d="M60 36v48M48 50h24M48 70h24" />
+      </svg>
 
-      <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        <div className="currency-num font-extrabold tracking-tight" style={{ fontSize: 'var(--text-hero)' }}>
-          {formatRupiah(dashboard.remaining_budget)}
+      <div className="relative z-10">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
+            Sisa Uang Bulan Ini
+          </span>
+          <span
+            className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full"
+            style={{ backgroundColor: 'rgba(255, 255, 255, 0.14)', color: '#D1FAE5' }}
+          >
+            {dashboard.used_percent}% terpakai
+          </span>
         </div>
-        <span className="text-lg leading-none select-none animate-sb-float" aria-hidden="true">
-          {mood.emoji}
-        </span>
-      </div>
 
-      {/* Playful mood caption */}
-      <div className="mt-1 text-[11px] font-semibold" style={{ color: '#A5B4FC' }}>
-        {mood.label}
-      </div>
-
-      <div
-        className="mt-3 h-2 w-full rounded-full overflow-hidden"
-        style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
-      >
         <div
-          className="h-full rounded-full transition-all duration-300"
-          style={{
-            width: `${barPercent}%`,
-            background:
-              dashboard.remaining_budget < 0
-                ? 'linear-gradient(90deg, #F59E0B, #E11D48)'
-                : 'linear-gradient(90deg, #6366F1, #38BDF8)',
-          }}
-        />
-      </div>
+          className="currency-num mt-1.5 font-extrabold tracking-tight leading-none"
+          style={{ fontSize: 'var(--text-hero)' }}
+        >
+          {formatRupiah(animatedRemaining)}
+        </div>
 
-      <div className="mt-2.5 flex items-center justify-between text-[11px] font-semibold">
-        <span className="currency-num" style={{ color: 'var(--hero-ink-muted)' }}>
-          Terpakai {formatRupiah(dashboard.total_spent)}
-        </span>
-        <span className="currency-num" style={{ color: 'var(--hero-ink-muted)' }}>
-          Jatah {formatRupiah(dashboard.total_effective_budget)}
-        </span>
-      </div>
+        {/* Progress Bar */}
+        <div
+          className="mt-3.5 h-[6px] w-full rounded-full overflow-hidden"
+          style={{ backgroundColor: 'rgba(255, 255, 255, 0.16)' }}
+        >
+          <div
+            className="h-full rounded-full sb-progress-fill"
+            style={{
+              width: `${barPercent}%`,
+              background:
+                dashboard.remaining_budget < 0
+                  ? 'linear-gradient(90deg, #F59E0B, #FB7185)'
+                  : 'linear-gradient(90deg, #34D399, #10B981)',
+            }}
+          />
+        </div>
 
-      <div
-        className="mt-3 pt-2.5 border-t flex items-center justify-between text-xs"
-        style={{ borderColor: 'rgba(255,255,255,0.1)' }}
-      >
-        <span style={{ color: 'var(--hero-ink-muted)' }}>Belum dialokasikan</span>
-        <span className="currency-num font-bold">{formatRupiah(dashboard.unallocated_amount)}</span>
+        {/* Expandable Details (2 Glass Cards: Terpakai & Pemasukan Bulanan — ZERO Kantong Kosong) */}
+        {expanded && (
+          <div className="mt-3.5 grid grid-cols-2 gap-2.5 animate-fade-slide">
+            <div
+              className="rounded-2xl p-3 border"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.12)',
+              }}
+            >
+              <span
+                className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
+                style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
+              >
+                <ArrowUpRight size={13} />
+              </span>
+              <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
+                Terpakai
+              </div>
+              <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
+                {formatRupiah(dashboard.total_spent)}
+              </div>
+            </div>
+
+            <div
+              className="rounded-2xl p-3 border"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.12)',
+              }}
+            >
+              <span
+                className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
+                style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
+              >
+                <Wallet size={13} />
+              </span>
+              <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
+                {dashboard.extra_income > 0 ? 'Total Pemasukan' : 'Pemasukan Bulanan'}
+              </div>
+              <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
+                {formatRupiah(dashboard.total_income)}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Chevron Toggle */}
+        <div className="mt-2.5 flex justify-center">
+          <button
+            type="button"
+            aria-label={expanded ? 'Tutup rincian Hero' : 'Buka rincian Hero'}
+            aria-expanded={expanded}
+            onClick={onToggleExpand}
+            className="w-10 h-5 rounded-full inline-flex items-center justify-center cursor-pointer transition-colors hover:bg-white/15"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.09)',
+              color: 'rgba(255, 255, 255, 0.85)',
+            }}
+          >
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+        </div>
       </div>
     </section>
   );
