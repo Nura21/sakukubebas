@@ -34,6 +34,12 @@ npm run build
 npx cap sync android
 ```
 
+## Auto-Build CI/CD (Android APK & iOS IPA)
+
+Setiap `push` ke branch `main` (atau tag `v*`) otomatis memicu GitHub Actions untuk membangun:
+- **Android APK** (`SakuBebas-debug.apk` & `SakuBebas-release-unsigned.apk`) melalui `.github/workflows/build-android.yml`
+- **iOS IPA Unsigned** (`SakuBebas-unsigned.ipa`) melalui `.github/workflows/build-ios.yml`
+
 ---
 
 Created by [Nura (Muhammad Irfansyahfalah)](https://www.linkedin.com/in/muhammad-irfansyahfalah/)
