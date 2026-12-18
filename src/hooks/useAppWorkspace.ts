@@ -114,7 +114,7 @@ export function useAppWorkspace(): AppWorkspace {
         text,
         actionLabel: opts?.actionLabel,
         onAction: opts?.onAction,
-        durationMs: opts?.durationMs ?? 4200,
+        durationMs: opts?.durationMs ?? (opts?.actionLabel ? 2400 : 1800),
       });
     },
     [],
@@ -250,6 +250,8 @@ export function useAppWorkspace(): AppWorkspace {
   const handleSwitchTab = (nextTab: TabKey) => {
     triggerLightHaptic();
     setHeroExpanded(false);
+    // Dismiss lingering toast when switching tabs so it never obstructs the next screen
+    setToast(null);
 
     if (nextTab === 'transaksi') {
       setTxFilterCatId('ALL');
@@ -351,7 +353,7 @@ export function useAppWorkspace(): AppWorkspace {
       await loadWorkspace();
       showToast('Transaksi dihapus', {
         actionLabel: 'Urungkan',
-        durationMs: 4200,
+        durationMs: 2400,
         onAction: async () => {
           try {
             await budgetService.undoDeleteTransaction(tx.id);

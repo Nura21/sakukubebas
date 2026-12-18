@@ -65,7 +65,7 @@ export const TabTransaksi: React.FC<TabTransaksiProps> = ({
         next.delete(tx.id);
         return next;
       });
-    }, 240);
+    }, 210);
   };
 
   const isSearching = searchQuery.trim().length > 0;
@@ -181,7 +181,7 @@ export const TabTransaksi: React.FC<TabTransaksiProps> = ({
                     style={{
                       animationDelay:
                         !isExiting && !isHighlighted && !isSearching && !monthSlideDir
-                          ? `${Math.min(idx, 10) * 42}ms`
+                          ? `${Math.min(idx, 6) * 28}ms`
                           : undefined,
                     }}
                   >

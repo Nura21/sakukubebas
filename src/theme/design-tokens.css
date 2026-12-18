@@ -129,6 +129,17 @@ body,
   font-family: var(--ion-font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+button,
+a,
+[role='button'],
+select,
+input {
+  -webkit-tap-highlight-color: transparent;
 }
 
 .currency-num {
@@ -162,6 +173,8 @@ body,
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scroll-behavior: smooth;
   padding-left: var(--gutter-x);
   padding-right: var(--gutter-x);
   padding-top: calc(12px + var(--safe-top));
@@ -198,11 +211,12 @@ body,
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  transition: transform 140ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  contain: layout style;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 200ms ease, box-shadow 180ms ease;
 }
 
 .sb-card-press:active {
-  transform: scale(0.985);
+  transform: scale(0.982);
 }
 
 .sb-btn {
@@ -310,55 +324,95 @@ body,
 @keyframes sbSheetSpring {
   0% {
     opacity: 0;
-    transform: translateY(36px);
+    transform: translate3d(0, 28px, 0);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sbBackdropIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes sbToastIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+@keyframes sbToastOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0) scale(0.96);
+  }
+}
+
+@keyframes sbToastTimer {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
   }
 }
 
 @keyframes sbFadeSlide {
   0% {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 6px, 0);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes sbStaggerItem {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 7px, 0);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes sbMonthSlideLeft {
   0% {
     opacity: 0;
-    transform: translateX(22px);
+    transform: translate3d(18px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes sbMonthSlideRight {
   0% {
     opacity: 0;
-    transform: translateX(-22px);
+    transform: translate3d(-18px, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -462,33 +516,60 @@ body,
 }
 
 .animate-sheet-spring {
-  animation: sbSheetSpring 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: sbSheetSpring 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-backdrop-in {
+  animation: sbBackdropIn 200ms ease-out forwards;
+}
+
+.animate-toast-in {
+  will-change: transform, opacity;
+  animation: sbToastIn 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-toast-out {
+  will-change: transform, opacity;
+  animation: sbToastOut 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-toast-timer {
+  will-change: transform;
+  animation-name: sbToastTimer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
 }
 
 .animate-fade-slide {
-  animation: sbFadeSlide 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: sbFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-stagger {
   opacity: 0;
-  animation: sbStaggerItem 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: sbStaggerItem 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-month-left {
-  animation: sbMonthSlideLeft 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: sbMonthSlideLeft 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-month-right {
-  animation: sbMonthSlideRight 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: sbMonthSlideRight 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-tx-pop {
-  animation: sbTxNewPop 1050ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: sbTxNewPop 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-tx-slide-out {
   overflow: hidden;
-  animation: sbTxSlideOut 240ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: transform, opacity, max-height;
+  animation: sbTxSlideOut 210ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .animate-sb-float {

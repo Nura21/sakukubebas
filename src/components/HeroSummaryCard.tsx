@@ -108,52 +108,63 @@ export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({ dashboard, exp
           />
         </div>
 
-        {/* Expandable Details (2 Glass Cards: Terpakai & Pemasukan Bulanan — ZERO Kantong Kosong) */}
-        {expanded && (
-          <div className="mt-3.5 grid grid-cols-2 gap-2.5 animate-fade-slide">
-            <div
-              className="rounded-2xl p-3 border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                borderColor: 'rgba(255, 255, 255, 0.12)',
-              }}
-            >
-              <span
-                className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
-                style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
-              >
-                <ArrowUpRight size={13} />
-              </span>
-              <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
-                Terpakai
-              </div>
-              <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
-                {formatRupiah(dashboard.total_spent)}
-              </div>
-            </div>
+        {/* Smooth GPU accordion for Expandable Details (2 Glass Cards: Terpakai & Pemasukan Bulanan) */}
+        <div
+          className="grid transition-[grid-template-rows,opacity,margin] duration-260 ease-out"
+          style={{
+            gridTemplateRows: expanded ? '1fr' : '0fr',
+            opacity: expanded ? 1 : 0,
+            marginTop: expanded ? '14px' : '0px',
+          }}
+        >
+          <div className="overflow-hidden">
+            {expanded && (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div
+                  className="rounded-2xl p-3 border"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                  }}
+                >
+                  <span
+                    className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
+                    style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
+                  >
+                    <ArrowUpRight size={13} />
+                  </span>
+                  <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
+                    Terpakai
+                  </div>
+                  <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
+                    {formatRupiah(dashboard.total_spent)}
+                  </div>
+                </div>
 
-            <div
-              className="rounded-2xl p-3 border"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                borderColor: 'rgba(255, 255, 255, 0.12)',
-              }}
-            >
-              <span
-                className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
-                style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
-              >
-                <Wallet size={13} />
-              </span>
-              <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
-                {dashboard.extra_income > 0 ? 'Total Pemasukan' : 'Pemasukan Bulanan'}
+                <div
+                  className="rounded-2xl p-3 border"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                  }}
+                >
+                  <span
+                    className="w-6 h-6 rounded-lg inline-flex items-center justify-center mb-2"
+                    style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)', color: '#6EE7B7' }}
+                  >
+                    <Wallet size={13} />
+                  </span>
+                  <div className="text-[10.5px] font-medium" style={{ color: 'var(--hero-ink-muted)' }}>
+                    {dashboard.extra_income > 0 ? 'Total Pemasukan' : 'Pemasukan Bulanan'}
+                  </div>
+                  <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
+                    {formatRupiah(dashboard.total_income)}
+                  </div>
+                </div>
               </div>
-              <div className="currency-num text-[13.5px] font-extrabold mt-0.5 text-white">
-                {formatRupiah(dashboard.total_income)}
-              </div>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Chevron Toggle */}
         <div className="mt-2.5 flex justify-center">

@@ -44,7 +44,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
       }}
       className={`sb-card sb-card-press p-4 cursor-pointer ${animateStagger ? 'animate-stagger' : ''}`}
       style={{
-        animationDelay: animateStagger ? `${Math.min(index, 10) * 42}ms` : undefined,
+        animationDelay: animateStagger ? `${Math.min(index, 6) * 28}ms` : undefined,
       }}
     >
       <div className="flex items-center justify-between gap-2.5">

@@ -15,10 +15,10 @@ import { TabSkeleton } from './components/TabSkeleton';
 import { UndoToast } from './components/UndoToast';
 import { useAppWorkspace } from './hooks/useAppWorkspace';
 import { TabKantong } from './pages/TabKantong';
+import { TabPengaturan } from './pages/TabPengaturan';
+import { TabTransaksi } from './pages/TabTransaksi';
 
 const Onboarding = lazy(() => import('./pages/Onboarding').then((mod) => ({ default: mod.Onboarding })));
-const TabTransaksi = lazy(() => import('./pages/TabTransaksi').then((mod) => ({ default: mod.TabTransaksi })));
-const TabPengaturan = lazy(() => import('./pages/TabPengaturan').then((mod) => ({ default: mod.TabPengaturan })));
 
 setupIonicReact({ hardwareBackButton: false });
 

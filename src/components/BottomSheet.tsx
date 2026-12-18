@@ -50,7 +50,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       aria-modal="true"
       aria-label={title || 'Modal'}
     >
-      <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/48 backdrop-blur-[2px] animate-backdrop-in" onClick={onClose} />
       <div
         className="animate-sheet-spring relative z-10 w-full max-w-[440px] max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl sm:rounded-[24px]"
         style={{
