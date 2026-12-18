@@ -37,5 +37,6 @@ yarn-error.log*
 /playwright/.cache/
 
 # Local release/build archives
+/release/
 /*.apk
 /*.zip
