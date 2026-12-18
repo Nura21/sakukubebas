@@ -6,15 +6,19 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   plugins: {
     SplashScreen: {
-      backgroundColor: '#05241A',
-      launchShowDuration: 0,
+      launchShowDuration: 300,
       launchAutoHide: true,
+      backgroundColor: '#05241A',
+      androidSplashResourceName: 'splash_money_vault',
+      androidScaleType: 'CENTER_CROP',
       showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: true,
     },
     StatusBar: {
       overlaysWebView: false,
-      style: 'LIGHT',
-      backgroundColor: '#F7F8FA',
+      style: 'DARK',
+      backgroundColor: '#05241A',
     },
     CapacitorSQLite: {
       iosDatabaseLocation: 'Library/CapacitorDatabase',

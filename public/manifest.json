@@ -1,20 +1,25 @@
 {
-  "short_name": "SakuBebas",
-  "name": "SakuBebas — Atur uang, tanpa kaku",
+  "short_name": "Saku Bebas",
+  "name": "Saku Bebas — Atur uang, tanpa kaku",
   "icons": [
     {
-      "src": "assets/logo-sakubebas.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "assets/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     },
     {
       "src": "favicon.png",
-      "sizes": "64x64 32x32 24x24 16x16",
+      "sizes": "32x32",
       "type": "image/png"
     }
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#FAF9F6",
-  "background_color": "#FAF9F6"
+  "theme_color": "#05241A",
+  "background_color": "#05241A"
 }

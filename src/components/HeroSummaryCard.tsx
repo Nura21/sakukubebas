@@ -52,21 +52,23 @@ export const HeroSummaryCard: React.FC<HeroSummaryCardProps> = ({ dashboard, exp
 
   return (
     <section className="sb-hero-vault p-4.5">
-      {/* Very subtle money/vault watermark behind nominal/bar without obstructing % terpakai badge (v3.1 Spec) */}
+      {/* Official Hero Banknote Watermark (svg/hero_watermark_banknote.svg — v3.1 Parity Spec) */}
       <svg
         aria-hidden="true"
-        width="136"
-        height="92"
-        viewBox="0 0 136 92"
-        className="pointer-events-none absolute right-2 bottom-2 opacity-[0.09]"
+        width="124"
+        height="124"
+        viewBox="0 0 120 120"
+        className="pointer-events-none absolute right-1 -bottom-3"
         fill="none"
-        stroke="#FFFFFF"
-        strokeWidth="1.8"
+        stroke="#A7F3D0"
+        strokeOpacity="0.09"
+        strokeWidth="1.5"
       >
-        <circle cx="88" cy="48" r="24" />
-        <path d="M88 34v28M80 42h16M80 54h16" />
-        <circle cx="122" cy="58" r="10" />
-        <circle cx="52" cy="64" r="7" />
+        <rect x="14" y="28" width="92" height="58" rx="12" transform="rotate(-12 60 57)" />
+        <circle cx="60" cy="57" r="16" transform="rotate(-12 60 57)" />
+        <path d="M56 51h8m-8 6h8m-4-10v20" strokeLinecap="round" />
+        <circle cx="28" cy="57" r="4" transform="rotate(-12 60 57)" />
+        <circle cx="92" cy="57" r="4" transform="rotate(-12 60 57)" />
       </svg>
 
       <div className="relative z-10">

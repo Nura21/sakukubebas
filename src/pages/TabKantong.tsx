@@ -146,9 +146,11 @@ export const TabKantong: React.FC<TabKantongProps> = ({
         periodId={dashboard.period.id}
         initialCategory={editingCategory}
         maxAllocatable={
-          editingCategory
-            ? dashboard.unallocated_amount + editingCategory.allocated_amount
-            : dashboard.unallocated_amount
+          dashboard.total_income > 0
+            ? editingCategory
+              ? dashboard.unallocated_amount + editingCategory.allocated_amount
+              : dashboard.unallocated_amount
+            : undefined
         }
         onClose={() => setCategoryModalOpen(false)}
         onSaved={(msg) => onRefresh(msg)}

@@ -412,11 +412,24 @@ body,
 
 @keyframes sbCoinBounce {
   0%,
+  80%,
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scale(0.95);
+    opacity: 0.72;
   }
-  45% {
-    transform: translateY(-7px);
+  40% {
+    transform: translateY(-7px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes sbMoneyDrift {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-6deg);
   }
 }
 
@@ -424,12 +437,24 @@ body,
   animation: sbScalePop 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.animate-coin-bounce {
-  animation: sbCoinBounce 900ms ease-in-out infinite;
+.sb-coin-bounce-1 {
+  animation: sbCoinBounce 1.2s ease-in-out 0ms infinite;
 }
 
-.animate-splash-progress {
-  animation: sbSplashProgress 1100ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.sb-coin-bounce-2 {
+  animation: sbCoinBounce 1.2s ease-in-out 160ms infinite;
+}
+
+.sb-coin-bounce-3 {
+  animation: sbCoinBounce 1.2s ease-in-out 320ms infinite;
+}
+
+.sb-splash-bar {
+  animation: sbSplashProgress 1150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sb-money-drift {
+  animation: sbMoneyDrift 4.6s ease-in-out infinite;
 }
 
 .animate-nav-pop {

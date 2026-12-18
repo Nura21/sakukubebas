@@ -13,8 +13,8 @@ describe('Saku Bebas v3.0 End-to-End UI/UX Flows', () => {
   it('completes full v3.0 journey: Splash -> Onboarding -> Tour -> Hero -> QuickAdd -> Transaksi & Undo -> Pengaturan (Laporan, Aplikasi & Data, Dark Mode)', async () => {
     render(<App />);
 
-    // 1. Splash screen
-    expect(screen.getByText('Saku Bebas')).toBeInTheDocument();
+    // 1. Splash screen with official v3.1 logo
+    expect(screen.getByAltText('Saku Bebas')).toBeInTheDocument();
     expect(screen.getByText('Atur uang, tanpa kaku')).toBeInTheDocument();
 
     // 2. Onboarding Step 1 -> Step 2 -> Step 3

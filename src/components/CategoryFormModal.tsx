@@ -56,6 +56,10 @@ const CategoryFormContent: React.FC<{
       setError('Nama kantong wajib diisi');
       return;
     }
+    if (!isAllocationLocked && maxAllocatable !== undefined && allocatedAmount > maxAllocatable) {
+      setError(`Alokasi melebihi sisa pemasukan tersedia (${formatRupiah(Math.max(0, maxAllocatable))})`);
+      return;
+    }
 
     setSaving(true);
     try {

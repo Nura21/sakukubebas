@@ -500,17 +500,24 @@ export const Onboarding: React.FC<OnboardingProps> = ({ onCompleted, fromSetting
         )}
       </div>
 
-      {/* Modal Info Riset (i) */}
-      <BottomSheet open={Boolean(infoPack)} onClose={() => setInfoPack(null)} title="Dasar Riset Formula Anggaran">
-        {infoPack && (
-          <div className="space-y-3.5">
+      {/* SS 02C: Modal Info Riset (i) */}
+      <BottomSheet
+        open={Boolean(infoPack)}
+        onClose={() => setInfoPack(null)}
+        headerIcon={
+          infoPack ? (
             <span
               className="inline-block text-[11px] font-bold px-2.5 py-1 rounded-full"
               style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
             >
               {infoPack.research_badge}
             </span>
-            <h3 className="text-base font-extrabold">{infoPack.name}</h3>
+          ) : undefined
+        }
+      >
+        {infoPack && (
+          <div className="space-y-3.5">
+            <h3 className="text-[16px] font-extrabold">{infoPack.name}</h3>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
               {infoPack.research_summary}
             </p>

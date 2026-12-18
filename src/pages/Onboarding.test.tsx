@@ -44,8 +44,7 @@ describe('Onboarding & Formula Anggaran v3.0 Flows', () => {
     expect(await screen.findByText('Pilih template kantongmu')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Info riset Prioritas Tabungan/i }));
-    expect(await screen.findByText('Dasar Riset Formula Anggaran')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Lihat Referensi Sumber/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Lihat Referensi Sumber/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mengerti' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Lihat Preview & Terapkan' }));

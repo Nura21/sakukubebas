@@ -45,7 +45,7 @@ export const MoneyPouchIcon: React.FC<{ size?: number; color?: string; className
   size = 20,
   color = 'currentColor',
   className = '',
-  strokeWidth = 1.9,
+  strokeWidth = 2,
 }) => (
   <svg
     width={size}
@@ -59,11 +59,14 @@ export const MoneyPouchIcon: React.FC<{ size?: number; color?: string; className
     className={className}
     aria-hidden="true"
   >
-    <path d="M9 5.5 7.5 3h9L15 5.5" />
+    <path d="M9.2 3h5.6l-1.1 3.3h-3.4L9.2 3Z" />
     <path d="M8.5 6.5h7" />
-    <path d="M8.5 6.5C5.5 8.5 4 11.7 4 15.2 4 18.8 6.8 21 12 21s8-2.2 8-5.8c0-3.5-1.5-6.7-4.5-8.7" />
-    <path d="M12 10.2v7.2" />
-    <path d="M14.1 11.8c0-.9-.95-1.5-2.1-1.5s-2.1.6-2.1 1.5c0 .95.95 1.35 2.1 1.6 1.15.25 2.1.65 2.1 1.6s-.95 1.5-2.1 1.5-2.1-.6-2.1-1.5" />
+    <path d="M8.8 6.5C5.9 8.7 4.3 11.9 4.3 15.3c0 3.4 2.6 5.7 7.7 5.7s7.7-2.3 7.7-5.7c0-3.4-1.6-6.6-4.5-8.8" />
+    <path d="M12 10.1v8.4" strokeWidth="1.65" />
+    <path
+      d="M14.1 12.1c0-.85-.94-1.45-2.1-1.45s-2.1.6-2.1 1.45c0 .95.95 1.32 2.1 1.65 1.15.33 2.1.7 2.1 1.68 0 .9-.94 1.52-2.1 1.52s-2.1-.62-2.1-1.52"
+      strokeWidth="1.65"
+    />
   </svg>
 );
 

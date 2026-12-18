@@ -613,12 +613,9 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
           }}
         >
           <span>Created by</span>
-          <span
-            className="px-1 py-0.2 rounded text-[9.5px] font-extrabold text-white leading-tight"
-            style={{ backgroundColor: '#0A66C2' }}
-          >
-            in
-          </span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true">
+            <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+          </svg>
           <strong style={{ color: 'var(--ink-primary)' }}>Nura</strong>
           <ExternalLink size={11} />
         </a>
@@ -674,11 +671,18 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         open={categoryFormOpen}
         periodId={period.id}
         initialCategory={editingCat}
-        maxAllocatable={Math.max(
-          0,
-          period.planned_income -
-            categories.reduce((sum, c) => sum + (editingCat && c.id === editingCat.id ? 0 : c.allocated_amount), 0),
-        )}
+        maxAllocatable={
+          period.planned_income > 0
+            ? Math.max(
+                0,
+                period.planned_income -
+                  categories.reduce(
+                    (sum, c) => sum + (editingCat && c.id === editingCat.id ? 0 : c.allocated_amount),
+                    0,
+                  ),
+              )
+            : undefined
+        }
         onClose={() => setCategoryFormOpen(false)}
         onSaved={async (msg) => {
           setCategories(await budgetService.getAllCategoriesWithBudget(period.id));
