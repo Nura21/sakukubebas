@@ -36,8 +36,11 @@ describe('Saku Bebas v3.0 End-to-End UI/UX Flows', () => {
     expect(await screen.findByText('APP TOUR • 1 / 4')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lewati' }));
 
-    // 4. Tab Kantong: Hero Card Emerald + expand/auto-collapse
+    // 4. Tab Kantong: Hero Card Emerald + privacy eye toggle + expand/auto-collapse
     expect(await screen.findByText('Sisa Uang Bulan Ini')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan saldo' }));
+    expect(screen.getAllByText('Rp ••••••').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan saldo' }));
     fireEvent.click(screen.getByRole('button', { name: 'Buka rincian Hero' }));
     expect(screen.getByText('Pemasukan Bulanan')).toBeInTheDocument();
 
@@ -54,33 +57,57 @@ describe('Saku Bebas v3.0 End-to-End UI/UX Flows', () => {
       expect(screen.queryByText('Simpan Transaksi')).not.toBeInTheDocument();
     });
 
-    // 6. Tab Transaksi -> visible + Delete with slide-out + Undo ("Urungkan")
+    // 6. Tab Transaksi -> visible + Merged Action Menu (Edit Transaksi + Delete with Undo)
     fireEvent.click(screen.getByRole('button', { name: 'Transaksi' }));
     expect(await screen.findByText('Makan siang tim', {}, { timeout: 2000 })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Hapus transaksi Makan siang tim/i }));
+
+    // Open merged Opsi button -> Edit Transaksi (change note & nominal)
+    fireEvent.click(screen.getByRole('button', { name: /Opsi transaksi Makan siang tim/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Edit Transaksi/i }));
+    fireEvent.change(screen.getByLabelText('Nominal'), { target: { value: '300000' } });
+    fireEvent.change(screen.getByLabelText('Keterangan'), { target: { value: 'Makan siang revisi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    expect(await screen.findByText('Makan siang revisi', {}, { timeout: 2000 })).toBeInTheDocument();
+
+    // Open merged Opsi button -> Hapus Transaksi -> Undo ("Urungkan")
+    fireEvent.click(screen.getByRole('button', { name: /Opsi transaksi Makan siang revisi/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Hapus Transaksi/i }));
 
     const undoBtn = await screen.findByRole('button', { name: 'Urungkan' }, { timeout: 2000 });
     await waitFor(() => {
-      expect(screen.queryByText('Makan siang tim')).not.toBeInTheDocument();
+      expect(screen.queryByText('Makan siang revisi')).not.toBeInTheDocument();
     });
     fireEvent.click(undoBtn);
-    expect(await screen.findByText('Makan siang tim')).toBeInTheDocument();
+    expect(await screen.findByText('Makan siang revisi')).toBeInTheDocument();
 
     // 7. Tab Pengaturan (1-Layar) -> FAB hidden + Sub-halaman Laporan + Aplikasi & Data (Dark Mode & Gaya Navigasi)
     fireEvent.click(screen.getByRole('button', { name: 'Pengaturan' }));
     expect(await screen.findByText('Data Locked')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tambah Transaksi' })).not.toBeInTheDocument();
 
-    // Open Laporan sub-page
-    fireEvent.click(screen.getByRole('button', { name: /Laporan/i }));
+    // Open Laporan sub-page (focused on charts & analysis with dynamic range + pocket filter, no export buttons)
+    fireEvent.click(screen.getByRole('button', { name: /^Laporan/i }));
     expect(await screen.findByText('PETA PENGGUNAAN UANG')).toBeInTheDocument();
     expect(screen.getByText('ANALISIS KEUANGAN')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ekspor Laporan/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '3 Bulan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Filter Kantong Laporan/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ekspor Laporan/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pengaturan' })[0]);
+
+    // Open Ekspor & Impor Data sub-page (directly below Laporan)
+    fireEvent.click(screen.getByRole('button', { name: /Ekspor & Impor Data/i }));
+    expect(await screen.findByText('Ekspor Laporan Bulan Ini')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Download Template/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Impor Laporan/i })).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Pengaturan' })[0]);
 
     // Open Aplikasi & Data -> toggle Dark Mode & switch Gaya Navigasi to Floating Glass
     fireEvent.click(screen.getByRole('button', { name: /Aplikasi & Data/i }));
     expect(await screen.findByText('Lihat Panduan Penggunaan')).toBeInTheDocument();
+    expect(screen.queryByText('Impor Data Excel')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Muat Data Simulasi/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Backup & Restore Data/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hapus Data/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('switch', { name: /Mode Tampilan/i }));
     await waitFor(() => {

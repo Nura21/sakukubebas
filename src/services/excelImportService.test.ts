@@ -176,4 +176,30 @@ describe('excelImportService (Official Multi-Month / Backfill Excel Import + Cle
       expect.arrayContaining(['2026-01', '2026-02', '2026-03']),
     );
   }, 20_000);
+
+  it('supports selective multi-month deletion and select-all deletion via deletePeriodsByIds', async () => {
+    await budgetService.seedDummyData('2026-12');
+    const summaries = await budgetService.getPeriodDeletionSummaries();
+    expect(summaries.length).toBe(6);
+    expect(summaries[5].period_key).toBe('2026-12');
+    expect(summaries[5].tx_count).toBe(9);
+
+    // Delete 2 specific months including active month (2026-07 & 2026-12) -> switches active to 2026-11
+    const partialRes = await budgetService.deletePeriodsByIds([summaries[0].id, summaries[5].id], false);
+    expect(partialRes).toEqual({ deletedCount: 2, clearedAll: false });
+    const afterPartial = await budgetService.getAllPeriods();
+    expect(afterPartial.map((p) => p.period_key)).toEqual(['2026-08', '2026-09', '2026-10', '2026-11']);
+    expect((await budgetService.getActivePeriod())?.period_key).toBe('2026-11');
+
+    // Select all remaining months -> clears all data cleanly & creates empty current month
+    const allRes = await budgetService.deletePeriodsByIds(
+      afterPartial.map((p) => p.id),
+      false,
+    );
+    expect(allRes).toEqual({ deletedCount: 4, clearedAll: true });
+    const remainingSummaries = await budgetService.getPeriodDeletionSummaries();
+    expect(remainingSummaries.length).toBe(1);
+    expect(remainingSummaries[0].tx_count).toBe(0);
+    expect(remainingSummaries[0].pocket_count).toBe(0);
+  });
 });

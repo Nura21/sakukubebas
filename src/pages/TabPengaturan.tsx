@@ -11,6 +11,7 @@ import {
   Moon,
   RotateCcw,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -22,19 +23,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcons';
 import { BottomSheet } from '../components/BottomSheet';
 import { CategoryFormModal, type EditableCategoryData } from '../components/CategoryFormModal';
-import { ClearAllDataModal } from '../components/ClearAllDataModal';
-import { ExcelImportModal } from '../components/ExcelImportModal';
-import { FifoDeleteModal } from '../components/FifoDeleteModal';
+import { DeleteDataModal } from '../components/DeleteDataModal';
 import { ManageCategoriesModal } from '../components/ManageCategoriesModal';
 import { NavStyleSheet } from '../components/NavStyleSheet';
 import { budgetService } from '../services/budgetService';
-import type { BudgetPeriod, CategoryWithBudget, ExportFormat, FifoDeletePreview, NavStyle } from '../types/budget';
+import type { BudgetPeriod, CategoryWithBudget, ExportFormat, NavStyle, PeriodDeletionSummary } from '../types/budget';
 import { formatNumberInput, formatRupiah, parseRupiahInput } from '../utils/format';
 
 import { Onboarding } from './Onboarding';
+import { TabEksporImpor } from './TabEksporImpor';
 import { TabLaporan } from './TabLaporan';
 
-export type PengaturanSubView = 'root' | 'aplikasi-data' | 'laporan' | 'formula';
+export type PengaturanSubView = 'root' | 'aplikasi-data' | 'laporan' | 'ekspor-impor' | 'formula';
 
 interface TabPengaturanProps {
   period: BudgetPeriod;
@@ -82,13 +82,12 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<EditableCategoryData | null>(null);
   const [navStyleOpen, setNavStyleOpen] = useState(false);
-  const [excelImportOpen, setExcelImportOpen] = useState(false);
+  const [dummySheetOpen, setDummySheetOpen] = useState(false);
   const [backupSheetOpen, setBackupSheetOpen] = useState(false);
-  const [fifoOpen, setFifoOpen] = useState(false);
-  const [fifoPreview, setFifoPreview] = useState<FifoDeletePreview | null>(null);
-  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteSummaries, setDeleteSummaries] = useState<PeriodDeletionSummary[]>([]);
   const [busy, setBusy] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const backupFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     budgetService.getAllCategoriesWithBudget(period.id).then(setCategories);
@@ -120,24 +119,16 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     }
   };
 
-  const handleOpenFifo = async () => {
-    const preview = await budgetService.getFifoDeletePreview(period.id, 3);
-    setFifoPreview(preview);
-    setFifoOpen(true);
-  };
-
-  const handleConfirmFifoDelete = async () => {
-    const deleted = await budgetService.deleteFifoOldestMonths(period.id, 3);
-    await onRefresh(`${deleted.length} bulan terlama berhasil dihapus permanen`);
-  };
-
-  const handleConfirmClearAll = async (restartOnboarding: boolean) => {
-    await budgetService.clearAllData(restartOnboarding);
-    if (restartOnboarding) {
-      onSubViewChange('root');
-      await onRefresh('Semua data dihapus — silakan atur ulang anggaranmu');
-    } else {
-      await onRefresh('Semua data berhasil dihapus — siap mulai baru atau impor Excel');
+  const handleLoadDummyData = async () => {
+    setBusy(true);
+    try {
+      await budgetService.seedDummyData();
+      setDummySheetOpen(false);
+      await onRefresh('Data simulasi 6 bulan berhasil dimuat');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Gagal memuat data simulasi');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -147,22 +138,22 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
       const payload = await budgetService.exportBackupJson();
       const fileName = await budgetService.saveAndShareBackup(payload);
       setBackupSheetOpen(false);
-      await onRefresh(`Cadangan lokal disimpan (${fileName})`);
+      await onRefresh(`File cadangan berhasil disimpan (${fileName})`);
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Gagal membuat cadangan JSON');
+      onToast(err instanceof Error ? err.message : 'Gagal membuat file cadangan');
     } finally {
       setBusy(false);
     }
   };
 
-  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleRestoreBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setBusy(true);
     try {
       await budgetService.restoreBackupJson(await file.text());
       setBackupSheetOpen(false);
-      await onRefresh('Cadangan JSON berhasil dipulihkan');
+      await onRefresh('Semua data berhasil dipulihkan dari cadangan JSON');
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'File cadangan tidak valid');
     } finally {
@@ -171,18 +162,27 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     }
   };
 
-  const handleLoadDemoData = async () => {
-    setBusy(true);
-    try {
-      await budgetService.seedDummyData(period.period_key);
-      setBackupSheetOpen(false);
-      await onRefresh('Data simulasi 6 bulan dimuat ulang');
-    } finally {
-      setBusy(false);
+  const handleOpenDeleteData = async () => {
+    const summaries = await budgetService.getPeriodDeletionSummaries();
+    setDeleteSummaries(summaries);
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmDeleteData = async (periodIds: string[], restartOnboardingIfAll: boolean) => {
+    const result = await budgetService.deletePeriodsByIds(periodIds, restartOnboardingIfAll);
+    if (result.clearedAll) {
+      if (restartOnboardingIfAll) {
+        onSubViewChange('root');
+        await onRefresh('Semua data dihapus — silakan atur ulang anggaranmu');
+      } else {
+        await onRefresh('Semua data berhasil dihapus — siap mulai baru atau impor Excel');
+      }
+    } else {
+      await onRefresh(`${result.deletedCount} bulan terpilih berhasil dihapus permanen`);
     }
   };
 
-  // ==================== SUB-VIEW: LAPORAN (SS 13, 14, 16) ====================
+  // ==================== SUB-VIEW: LAPORAN (Grafik & Ringkasan Saja) ====================
   if (subView === 'laporan') {
     return (
       <TabLaporan
@@ -191,12 +191,28 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         refreshTick={refreshTick}
         onBackToSettings={() => onSubViewChange('root')}
         onSwitchPeriod={onSwitchPeriod}
-        onExportReport={onExportReport}
       />
     );
   }
 
-  // ==================== SUB-VIEW: FORMULA ANGGARAN (SS 02) ====================
+  // ==================== SUB-VIEW: EKSPOR & IMPOR DATA ====================
+  if (subView === 'ekspor-impor') {
+    return (
+      <TabEksporImpor
+        period={period}
+        periods={periods}
+        onBackToSettings={() => onSubViewChange('root')}
+        onSwitchPeriod={onSwitchPeriod}
+        onExportReport={onExportReport}
+        onImported={async (msg) => {
+          await onRefresh(msg);
+        }}
+        onToast={onToast}
+      />
+    );
+  }
+
+  // ==================== SUB-VIEW: FORMULA ANGGARAN ====================
   if (subView === 'formula') {
     return (
       <Onboarding
@@ -215,7 +231,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
     );
   }
 
-  // ==================== SUB-VIEW: APLIKASI & DATA (SS 11) ====================
+  // ==================== SUB-VIEW: APLIKASI & DATA ====================
   if (subView === 'aplikasi-data') {
     return (
       <div className="sb-container space-y-4 animate-fade-slide">
@@ -230,7 +246,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             Aplikasi &amp; Data
           </h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-            Panduan, tampilan, navigasi &amp; pengelolaan data lokal
+            Panduan, tampilan, navigasi &amp; penghapusan data lokal
           </p>
         </div>
 
@@ -309,31 +325,31 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* 4. Impor Data Excel (Multi-Bulan / Backfill) */}
+          {/* 4. Muat Data Simulasi (Dummy 6 Bulan) */}
           <button
             type="button"
-            onClick={() => setExcelImportOpen(true)}
+            onClick={() => setDummySheetOpen(true)}
             className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
               >
-                <FileSpreadsheet size={17} />
+                <RotateCcw size={17} />
               </span>
               <div className="min-w-0">
-                <div className="text-[13.5px] font-bold truncate">Impor Data Excel</div>
+                <div className="text-[13.5px] font-bold truncate">Muat Data Simulasi</div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Impor banyak bulan sekaligus (.xlsx)
+                  Isi contoh data 6 bulan untuk coba-coba
                 </div>
               </div>
             </div>
             <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* 5. Simpan Cadangan Data */}
+          {/* 5. Backup & Restore Data (.json) */}
           <button
             type="button"
             onClick={() => setBackupSheetOpen(true)}
@@ -345,46 +361,22 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
                 className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
                 style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
               >
-                <Download size={17} />
+                <ShieldCheck size={17} />
               </span>
               <div className="min-w-0">
-                <div className="text-[13.5px] font-bold truncate">Simpan Cadangan Data</div>
+                <div className="text-[13.5px] font-bold truncate">Backup &amp; Restore Data</div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Simpan cadangan data lokalmu (.json)
+                  Simpan &amp; pulihkan semua data (.json)
                 </div>
               </div>
             </div>
             <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* 6. Hapus Data Bulanan (FIFO 3 Bulan) */}
+          {/* 5. Hapus Data (Pilih Bulan Tersedia / Tandai Semua) */}
           <button
             type="button"
-            onClick={handleOpenFifo}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
-            style={{ borderColor: 'var(--border-subtle)' }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
-              >
-                <Trash2 size={17} />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[13.5px] font-bold truncate">Hapus Data Bulanan</div>
-                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Hapus 3 bulan terlama secara otomatis
-                </div>
-              </div>
-            </div>
-            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
-          </button>
-
-          {/* 7. Hapus Semua Data (dengan Konfirmasi) */}
-          <button
-            type="button"
-            onClick={() => setClearAllOpen(true)}
+            onClick={handleOpenDeleteData}
             className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
@@ -397,10 +389,10 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
               </span>
               <div className="min-w-0">
                 <div className="text-[13.5px] font-bold truncate" style={{ color: 'var(--status-over)' }}>
-                  Hapus Semua Data
+                  Hapus Data
                 </div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Bersihkan seluruh data untuk mulai dari awal
+                  Pilih bulan tertentu atau tandai semua bulan
                 </div>
               </div>
             </div>
@@ -409,14 +401,14 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </div>
 
         <input
-          ref={fileInputRef}
+          ref={backupFileInputRef}
           type="file"
           accept="application/json,.json"
-          onChange={handleRestoreFile}
+          onChange={handleRestoreBackupFile}
           className="hidden"
         />
 
-        {/* SS 12: Sheet Gaya Navigasi */}
+        {/* Sheet Gaya Navigasi */}
         <NavStyleSheet
           open={navStyleOpen}
           currentStyle={navStyle}
@@ -426,14 +418,89 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
           onClose={() => setNavStyleOpen(false)}
         />
 
-        {/* Sheet Cadangan Lokal (JSON Backup / Restore / Reload Demo) */}
+        {/* Sheet Konfirmasi Muat Data Simulasi (Dummy) */}
+        <BottomSheet
+          open={dummySheetOpen}
+          onClose={() => !busy && setDummySheetOpen(false)}
+          title="Muat Data Simulasi"
+          subtitle="Isi contoh data 6 bulan lengkap untuk eksplorasi fitur"
+          headerIcon={
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
+            >
+              <RotateCcw size={17} />
+            </span>
+          }
+        >
+          <div className="space-y-4">
+            <div
+              className="rounded-2xl p-3.5 border text-xs leading-relaxed"
+              style={{
+                backgroundColor: 'var(--status-warning-soft)',
+                borderColor: 'rgba(217, 119, 6, 0.25)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              Aplikasi akan mengisi <strong>contoh data 6 bulan lengkap</strong> (kantong, transaksi, &amp; laporan)
+              agar kamu bisa mencoba semua fitur. Data yang ada saat ini akan digantikan dengan data contoh.
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setDummySheetOpen(false)}
+                className="sb-btn rounded-2xl border disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleLoadDummyData}
+                className="sb-btn sb-btn-primary rounded-2xl disabled:opacity-50"
+              >
+                {busy ? 'Memuat...' : 'Muat Data Contoh'}
+              </button>
+            </div>
+          </div>
+        </BottomSheet>
+
+        {/* Sheet Backup & Restore Data (.json) */}
         <BottomSheet
           open={backupSheetOpen}
           onClose={() => setBackupSheetOpen(false)}
-          title="Simpan Cadangan Data"
-          subtitle="Cadangkan atau pulihkan database lokal (.json)"
+          title="Backup & Restore Data"
+          subtitle="Simpan semua data agar aman meski aplikasi terhapus"
+          headerIcon={
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+            >
+              <ShieldCheck size={18} />
+            </span>
+          }
         >
-          <div className="space-y-2.5">
+          <div className="space-y-3">
+            <div
+              className="rounded-2xl p-3.5 border text-xs leading-relaxed"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              File cadangan (<strong style={{ color: 'var(--ink-primary)' }}>.json</strong>) menyimpan seluruh bulan,
+              kantong, transaksi, dan pengaturanmu secara utuh. Simpan file ini agar datamu bisa langsung dikembalikan
+              jika aplikasi terhapus atau ganti HP.
+            </div>
+
             <button
               type="button"
               disabled={busy}
@@ -446,10 +513,10 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
               >
                 <Download size={17} />
               </span>
-              <div>
-                <div className="text-xs font-extrabold">Unduh Cadangan (JSON)</div>
+              <div className="min-w-0">
+                <div className="text-[13px] font-extrabold">Backup Data (.json)</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Simpan file sakubebas-backup.json ke perangkat
+                  Unduh salinan lengkap seluruh datamu sekarang
                 </div>
               </div>
             </button>
@@ -457,7 +524,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <button
               type="button"
               disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => backupFileInputRef.current?.click()}
               className="sb-card sb-card-press w-full p-3.5 flex items-center gap-3 text-left cursor-pointer disabled:opacity-50"
             >
               <span
@@ -466,73 +533,36 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
               >
                 <Upload size={17} />
               </span>
-              <div>
-                <div className="text-xs font-extrabold">Pulihkan dari Cadangan (JSON)</div>
+              <div className="min-w-0">
+                <div className="text-[13px] font-extrabold">Restore Data (.json)</div>
                 <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Impor ulang data dari file backup lokalmu
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleLoadDemoData}
-              className="sb-card sb-card-press w-full p-3.5 flex items-center gap-3 text-left cursor-pointer disabled:opacity-50"
-            >
-              <span
-                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
-                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
-              >
-                <RotateCcw size={17} />
-              </span>
-              <div>
-                <div className="text-xs font-extrabold">Muat Data Simulasi (6 Bulan)</div>
-                <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Isi contoh 6 bulan lengkap untuk eksplorasi fitur
+                  Kembalikan seluruh data dari file backup sebelumnya
                 </div>
               </div>
             </button>
           </div>
         </BottomSheet>
 
-        {/* Impor Data Excel Multi-Bulan / Backfill */}
-        <ExcelImportModal
-          open={excelImportOpen}
-          onClose={() => setExcelImportOpen(false)}
-          onImported={async (msg) => {
-            await onRefresh(msg);
-          }}
-          onToast={onToast}
-        />
-
-        {/* SS 18: Hapus Data FIFO (3 Bulan Terlama) */}
-        <FifoDeleteModal
-          open={fifoOpen}
-          preview={fifoPreview}
-          onClose={() => setFifoOpen(false)}
-          onConfirmDelete={handleConfirmFifoDelete}
-        />
-
-        {/* Hapus Semua Data dengan Konfirmasi */}
-        <ClearAllDataModal
-          open={clearAllOpen}
-          periodCount={periods.length}
-          onClose={() => setClearAllOpen(false)}
-          onConfirmClear={handleConfirmClearAll}
+        {/* Modal Hapus Data Terpadu (Checklist Bulan Tersedia + Tandai Semua) */}
+        <DeleteDataModal
+          open={deleteModalOpen}
+          summaries={deleteSummaries}
+          activePeriodId={period.id}
+          onClose={() => setDeleteModalOpen(false)}
+          onConfirmDelete={handleConfirmDeleteData}
         />
       </div>
     );
   }
 
-  // ==================== ROOT: PENGATURAN 1-LAYAR (SS 10) ====================
+  // ==================== ROOT: PENGATURAN ====================
   return (
     <div className="sb-container space-y-4 animate-fade-slide">
       <h1 className="font-extrabold tracking-tight" style={{ fontSize: 'var(--text-title)' }}>
         Pengaturan
       </h1>
 
-      {/* 5 Menu Ringkas dalam 1 Kartu */}
+      {/* Menu Ringkas dalam 1 Kartu */}
       <div className="sb-card overflow-hidden divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
         {/* 1. Pemasukan Bulanan */}
         <button
@@ -585,7 +615,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
           <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
         </button>
 
-        {/* 3. Kantong (Custom Money Pouch $ Icon) */}
+        {/* 3. Kantong */}
         <button
           type="button"
           onClick={() => setManageModalOpen(true)}
@@ -626,14 +656,38 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <div className="min-w-0">
               <div className="text-[13.5px] font-bold truncate">Laporan</div>
               <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                Ringkasan uang bulan ini
+                Ringkasan uang &amp; analisis bulan ini
               </div>
             </div>
           </div>
           <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
         </button>
 
-        {/* 5. Aplikasi & Data */}
+        {/* 5. Ekspor & Impor Data (tepat di bawah Laporan) */}
+        <button
+          type="button"
+          onClick={() => onSubViewChange('ekspor-impor')}
+          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+            >
+              <FileSpreadsheet size={17} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-bold truncate">Ekspor &amp; Impor Data</div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                Ekspor Excel/PDF/CSV, impor &amp; template
+              </div>
+            </div>
+          </div>
+          <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+        </button>
+
+        {/* 6. Aplikasi & Data */}
         <button
           type="button"
           onClick={() => onSubViewChange('aplikasi-data')}
@@ -650,7 +704,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <div className="min-w-0">
               <div className="text-[13.5px] font-bold truncate">Aplikasi &amp; Data</div>
               <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                Impor Excel, tampilan, cadangan &amp; hapus data
+                Panduan, tampilan, backup &amp; hapus data
               </div>
             </div>
           </div>
@@ -658,7 +712,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </button>
       </div>
 
-      {/* Data Locked Card (SS 10) */}
+      {/* Data Locked Card */}
       <div
         className="rounded-[20px] p-3.5 border flex items-center gap-3"
         style={{
@@ -682,29 +736,45 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </div>
       </div>
 
-      {/* Divider & Created by Nura Footer Pill (SS 10) */}
+      {/* Divider & Created by Nura Animated Signature Pill */}
       <div className="pt-3 mt-1 border-t flex justify-center" style={{ borderColor: 'var(--border-subtle)' }}>
         <a
           href="https://www.linkedin.com/in/muhammad-irfansyahfalah/"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[11px] font-semibold transition-opacity hover:opacity-80"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--ink-secondary)',
-          }}
+          className="sb-creator-pill group inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[11px] font-semibold"
+          style={{ color: 'var(--ink-secondary)' }}
         >
-          <span>Created by</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true">
+          <span
+            aria-hidden="true"
+            className="sb-creator-pill-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(16,185,129,0.16) 50%, rgba(255,255,255,0) 100%)',
+            }}
+          />
+          <span className="relative z-10">Created by</span>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="#0A66C2"
+            aria-hidden="true"
+            className="relative z-10 transition-transform duration-200 group-hover:scale-110"
+          >
             <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
           </svg>
-          <strong style={{ color: 'var(--ink-primary)' }}>Nura</strong>
-          <ExternalLink size={11} />
+          <strong className="relative z-10" style={{ color: 'var(--ink-primary)' }}>
+            Nura
+          </strong>
+          <ExternalLink
+            size={11}
+            className="relative z-10 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
         </a>
       </div>
 
-      {/* SS 20: Modal Pemasukan Bulanan */}
+      {/* Modal Pemasukan Bulanan */}
       <BottomSheet open={incomeModalOpen} onClose={() => setIncomeModalOpen(false)} title="Pemasukan Bulanan">
         <form onSubmit={handleSaveIncome} className="space-y-4">
           <div
@@ -733,7 +803,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         </form>
       </BottomSheet>
 
-      {/* SS 17: Manajemen Kantong Terpusat */}
+      {/* Manajemen Kantong Terpusat */}
       <ManageCategoriesModal
         open={manageModalOpen}
         activeCategories={categories}
@@ -749,7 +819,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
         onDelete={handleDeletePocket}
       />
 
-      {/* SS 08 / SS 21: Ubah / Tambah Kantong */}
+      {/* Ubah / Tambah Kantong */}
       <CategoryFormModal
         open={categoryFormOpen}
         periodId={period.id}

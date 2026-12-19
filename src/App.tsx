@@ -77,8 +77,10 @@ const App: React.FC = () => {
               periods={ws.periods}
               navStyle={ws.navStyle}
               heroExpanded={ws.heroExpanded}
+              hideBalances={ws.hideBalances}
               monthSlideDir={ws.monthSlideDir}
               onToggleHeroExpand={ws.toggleHeroExpanded}
+              onToggleHideBalances={ws.handleToggleHideBalances}
               onSwitchPeriod={ws.handleSwitchPeriod}
               onJumpToPocketTransactions={ws.handleJumpToPocketTransactions}
               onRefresh={ws.loadWorkspace}
@@ -100,6 +102,7 @@ const App: React.FC = () => {
               onSearchQueryChange={ws.setTxSearch}
               onSwitchPeriod={ws.handleSwitchPeriod}
               onSoftDeleteTransaction={ws.handleSoftDeleteTransaction}
+              onRefresh={ws.loadWorkspace}
             />
           )}
 

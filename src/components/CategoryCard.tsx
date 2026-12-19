@@ -11,13 +11,17 @@ interface CategoryCardProps {
   category: CategoryDashboardItem;
   index?: number;
   animateStagger?: boolean;
+  hideBalances?: boolean;
   onOpenDetail: (category: CategoryDashboardItem) => void;
 }
+
+const MASKED_BALANCE = 'Rp ••••••';
 
 export const CategoryCard: React.FC<CategoryCardProps> = ({
   category,
   index = 0,
   animateStagger = true,
+  hideBalances = false,
   onOpenDetail,
 }) => {
   const [barReady, setBarReady] = useState(false);
@@ -77,7 +81,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
               className="currency-num text-[14px] font-extrabold leading-snug"
               style={{ color: 'var(--ink-primary)' }}
             >
-              {formatRupiah(category.remaining_balance)}
+              {hideBalances ? MASKED_BALANCE : formatRupiah(category.remaining_balance)}
             </div>
             <div className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               Tersisa
@@ -101,11 +105,16 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
       {/* Bottom metrics: Terpakai vs Dialokasikan */}
       <div className="mt-2.5 flex items-center justify-between gap-2 text-[10.5px] font-semibold">
         <span className="currency-num truncate" style={{ color: 'var(--ink-secondary)' }}>
-          Terpakai <strong style={{ color: 'var(--ink-primary)' }}>{formatRupiah(category.total_spent)}</strong>
+          Terpakai{' '}
+          <strong style={{ color: 'var(--ink-primary)' }}>
+            {hideBalances ? MASKED_BALANCE : formatRupiah(category.total_spent)}
+          </strong>
         </span>
         <span className="currency-num shrink-0" style={{ color: 'var(--ink-secondary)' }}>
           Dialokasikan{' '}
-          <strong style={{ color: 'var(--ink-primary)' }}>{formatRupiah(category.allocated_amount)}</strong>
+          <strong style={{ color: 'var(--ink-primary)' }}>
+            {hideBalances ? MASKED_BALANCE : formatRupiah(category.allocated_amount)}
+          </strong>
         </span>
       </div>
     </article>

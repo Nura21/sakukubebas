@@ -38,36 +38,61 @@ test('Saku Bebas v3.0 360x800 (Redmi 13C) visual & functional audit', async ({ p
   await page.getByRole('button', { name: 'Transaksi', exact: true }).click();
   await expect(page.getByText('DAFTAR TRANSAKSI (9)')).toBeVisible();
 
+  // Open merged Opsi button -> Edit Transaksi -> update nominal & note -> verify instant update
+  await page.getByRole('button', { name: /Opsi transaksi Isi Bensin/i }).click();
+  await expect(page.getByRole('button', { name: /Edit Transaksi/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hapus Transaksi/i })).toBeVisible();
+  await page.getByRole('button', { name: /Edit Transaksi/i }).click();
+  await page.getByLabel('Nominal').fill('450000');
+  await page.getByLabel('Keterangan').fill('Isi Bensin Revisi');
+  await page.getByRole('button', { name: 'Simpan Perubahan' }).click();
+  await expect(page.getByText('Isi Bensin Revisi')).toBeVisible();
+
   // 4. Tab Pengaturan (1-Layar) -> Data Locked & no FAB
   await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
   await expect(page.getByText('Data Locked')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tambah Transaksi' })).toHaveCount(0);
 
-  // 5. Laporan -> Peta Uang, Skor 91 Sehat, Tren 6 Bulan, Ekspor 3 Format
-  await page.getByRole('button', { name: /Laporan/i }).click();
+  // 5. Laporan -> Peta Uang, Skor 91 Sehat, Tren 6 Bulan (no export buttons here)
+  await page.getByRole('button', { name: /^Laporan/i }).click();
   await expect(page.getByText('PETA PENGGUNAAN UANG')).toBeVisible();
   await expect(page.getByText('Skor Kesehatan Keuangan')).toBeVisible();
   await expect(page.getByText('Sehat', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Ekspor Laporan/i })).toHaveCount(0);
   await page.getByRole('button', { name: 'Pengaturan', exact: true }).first().click();
 
-  // 6. Aplikasi & Data -> Floating Glass + Dark Mode + Impor Excel + Hapus Semua Data
-  await page.getByRole('button', { name: /Aplikasi & Data/i }).click();
-  await expect(page.getByRole('button', { name: /Impor Data Excel/i })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Hapus Semua Data/i })).toBeVisible();
+  // 6. Ekspor & Impor Data (directly below Laporan) -> Excel/PDF/CSV + side-by-side Download Template & Impor Laporan
+  await page.getByRole('button', { name: /Ekspor & Impor Data/i }).click();
+  await expect(page.getByText('Ekspor Laporan Bulan Ini')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Excel/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /PDF/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /CSV/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download Template/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Impor Laporan/i })).toBeVisible();
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).first().click();
 
-  // Open Impor Data Excel modal -> verify template & upload buttons
-  await page.getByRole('button', { name: /Impor Data Excel/i }).click();
-  await expect(page.getByText('1. Unduh Template Resmi (.xlsx)')).toBeVisible();
-  await expect(page.getByText('2. Pilih File Excel untuk Diimpor')).toBeVisible();
+  // 7. Aplikasi & Data -> Backup & Restore Data (.json) above unified Hapus Data checklist (NO Impor Data Excel here)
+  await page.getByRole('button', { name: /Aplikasi & Data/i }).click();
+  await expect(page.getByRole('button', { name: /Impor Data Excel/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Muat Data Simulasi/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Backup & Restore Data/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hapus Data/i })).toBeVisible();
+
+  // Open Backup & Restore Data modal -> verify Backup & Restore JSON buttons
+  await page.getByRole('button', { name: /Backup & Restore Data/i }).click();
+  await expect(page.getByRole('button', { name: /Backup Data \(\.json\)/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Restore Data \(\.json\)/i })).toBeVisible();
   await page.getByRole('button', { name: 'Tutup' }).click();
 
-  // Open Hapus Semua Data modal -> confirmation button disabled until checkbox ticked
-  await page.getByRole('button', { name: /Hapus Semua Data/i }).click();
-  const confirmBtn = page.getByRole('button', { name: 'Konfirmasi Hapus Semua Data' });
-  await expect(confirmBtn).toBeDisabled();
+  // Open unified Hapus Data modal -> verify Tandai Semua + confirmation guard
+  await page.getByRole('button', { name: /Hapus Data/i }).click();
+  await expect(page.getByText('Bulan Tersedia (6)')).toBeVisible();
+  await page.getByRole('button', { name: 'Tandai Semua', exact: true }).click();
+  const deleteAllBtn = page.getByRole('button', { name: 'Hapus Semua Data' });
+  await expect(deleteAllBtn).toBeDisabled();
   await page.getByRole('checkbox').check();
-  await expect(confirmBtn).toBeEnabled();
-  await page.getByRole('button', { name: 'Batal' }).click();
+  await expect(deleteAllBtn).toBeEnabled();
+  await page.getByRole('button', { name: 'Batal', exact: true }).click();
 
   await page.getByRole('button', { name: /Gaya Navigasi/i }).click();
   await page.getByText('Floating Glass').click();

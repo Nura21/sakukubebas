@@ -1,28 +1,11 @@
-import {
-  Activity,
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Table2,
-  Wallet,
-} from 'lucide-react';
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, ChevronDown, Wallet } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { DonutChart, HealthScoreRing } from '../components/DonutChart';
 import { MonthNavigatorHeader } from '../components/MonthNavigatorHeader';
+import { useMonthSwipe } from '../hooks/useMonthSwipe';
 import { budgetService } from '../services/budgetService';
-import type {
-  ActualCashflow,
-  BudgetPeriod,
-  ExportFormat,
-  FinancialAnalysis,
-  NatureBreakdownItem,
-} from '../types/budget';
+import type { BudgetPeriod, FilteredReportData, ReportRangeKey } from '../types/budget';
 import { formatCompactRupiah, formatRupiah } from '../utils/format';
 
 interface TabLaporanProps {
@@ -31,19 +14,13 @@ interface TabLaporanProps {
   refreshTick: number;
   onBackToSettings: () => void;
   onSwitchPeriod: (periodId: string, dir?: 'left' | 'right') => void;
-  onExportReport: (format: ExportFormat) => Promise<void>;
 }
 
-const FORMAT_META: {
-  id: ExportFormat;
-  label: string;
-  ext: string;
-  color: string;
-  bg: string;
-}[] = [
-  { id: 'excel', label: 'Excel', ext: '.xlsx', color: '#059669', bg: 'rgba(5, 150, 105, 0.14)' },
-  { id: 'pdf', label: 'PDF', ext: '.pdf', color: '#E11D48', bg: 'rgba(225, 29, 72, 0.14)' },
-  { id: 'csv', label: 'CSV', ext: '.csv', color: '#2563EB', bg: 'rgba(37, 99, 235, 0.14)' },
+const RANGE_OPTIONS: { id: ReportRangeKey; label: string }[] = [
+  { id: '1m', label: 'Bulan Ini' },
+  { id: '3m', label: '3 Bulan' },
+  { id: '6m', label: '6 Bulan' },
+  { id: 'all', label: 'Semua' },
 ];
 
 export const TabLaporan: React.FC<TabLaporanProps> = ({
@@ -52,9 +29,59 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
   refreshTick,
   onBackToSettings,
   onSwitchPeriod,
-  onExportReport,
 }) => {
-  const [cashflow, setCashflow] = useState<ActualCashflow>({
+  const { swipeHandlers } = useMonthSwipe({
+    periods,
+    activePeriodId: period.id,
+    onSwitchPeriod,
+  });
+  const [rangeKey, setRangeKey] = useState<ReportRangeKey>('1m');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
+  const [pocketMenuOpen, setPocketMenuOpen] = useState(false);
+  const [report, setReport] = useState<FilteredReportData | null>(null);
+  const [barsReady, setBarsReady] = useState(false);
+  const pocketWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    budgetService
+      .getFilteredReport({
+        anchorPeriodId: period.id,
+        range: rangeKey,
+        categoryId: selectedCategoryId,
+      })
+      .then((data) => {
+        if (!active) return;
+        setReport(data);
+        setBarsReady(false);
+        window.requestAnimationFrame(() => {
+          if (active) setBarsReady(true);
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [period.id, period.planned_income, rangeKey, selectedCategoryId, refreshTick]);
+
+  useEffect(() => {
+    if (!pocketMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (pocketWrapRef.current && !pocketWrapRef.current.contains(e.target as Node)) {
+        setPocketMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPocketMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [pocketMenuOpen]);
+
+  const cashflow = report?.cashflow ?? {
     planned_income: period.planned_income,
     extra_income: 0,
     total_income: period.planned_income,
@@ -62,62 +89,27 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
     expense_count: 0,
     income_count: 0,
     net_balance: period.planned_income,
-  });
-  const [breakdown, setBreakdown] = useState<NatureBreakdownItem[]>([]);
-  const [analysis, setAnalysis] = useState<FinancialAnalysis | null>(null);
-  const [barsReady, setBarsReady] = useState(false);
-
-  // In-place export format selector (never causes full page flicker)
-  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('excel');
-  const [formatMenuOpen, setFormatMenuOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const menuWrapRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      budgetService.getActualCashflow(period.id),
-      budgetService.getNatureBreakdown(period.id),
-      budgetService.getFinancialAnalysis(period.id),
-    ]).then(([cf, bd, an]) => {
-      if (!active) return;
-      setCashflow(cf);
-      setBreakdown(bd);
-      setAnalysis(an);
-      setBarsReady(false);
-      window.requestAnimationFrame(() => {
-        if (active) setBarsReady(true);
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [period.id, period.planned_income, refreshTick]);
-
-  useEffect(() => {
-    if (!formatMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
-        setFormatMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [formatMenuOpen]);
-
-  const handleExportClick = async () => {
-    if (exporting) return;
-    setFormatMenuOpen(false);
-    setExporting(true);
-    try {
-      await onExportReport(selectedFormat);
-    } finally {
-      setExporting(false);
-    }
   };
+  const breakdown = report?.breakdown ?? [];
+  const analysis = report?.analysis ?? null;
+  const availableCategories = report?.available_categories ?? [];
+  const isPocketFiltered = report !== null && report.selected_category_id !== 'ALL';
+  const isMultiMonth = (report?.period_count ?? 1) > 1;
+  const isFiltered = rangeKey !== '1m' || selectedCategoryId !== 'ALL';
 
-  const activeFormatMeta = FORMAT_META.find((f) => f.id === selectedFormat) ?? FORMAT_META[0];
+  const pocketOptions: { value: string; label: string; dotColor?: string }[] = [
+    { value: 'ALL', label: 'Semua Kantong' },
+    ...availableCategories.map((c) => ({
+      value: c.id,
+      label: c.name,
+      dotColor: c.color_hex,
+    })),
+  ];
+  const activePocketOption =
+    pocketOptions.find((o) => o.value === (report?.selected_category_id ?? selectedCategoryId)) ?? pocketOptions[0];
+
   const maxTrendExpense = analysis ? Math.max(1, ...analysis.trend_6_months.map((m) => m.total_expense)) : 1;
+  const donutTotal = breakdown.reduce((sum, item) => sum + item.amount, 0);
 
   const statusBadgeColor =
     analysis?.status === 'Sehat'
@@ -128,14 +120,8 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
           ? { bg: 'var(--status-warning-soft)', color: 'var(--status-warning)' }
           : { bg: 'var(--status-over-soft)', color: 'var(--status-over)' };
 
-  const renderFormatIcon = (id: ExportFormat, size = 14) => {
-    if (id === 'excel') return <FileSpreadsheet size={size} />;
-    if (id === 'pdf') return <FileText size={size} />;
-    return <Table2 size={size} />;
-  };
-
   return (
-    <div className="sb-container space-y-4 pb-6 animate-fade-slide">
+    <div {...swipeHandlers} className="sb-container min-h-full space-y-4 pb-6 animate-fade-slide touch-pan-y">
       {/* Back Pill */}
       <div>
         <button type="button" onClick={onBackToSettings} className="sb-pill-back">
@@ -143,7 +129,7 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
         </button>
       </div>
 
-      {/* Header + Month Switcher (SS 13) */}
+      {/* Header + Month Switcher */}
       <MonthNavigatorHeader
         eyebrow="LAPORAN"
         periods={periods}
@@ -151,7 +137,139 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
         onSelectPeriod={(id, dir) => onSwitchPeriod(id, dir)}
       />
 
-      {/* ==================== SS 13: RINGKASAN KAS ==================== */}
+      {/* ==================== FILTER RINGAN: RENTANG WAKTU + KANTONG ==================== */}
+      <div className="space-y-2">
+        {/* 4 Segmented Range Pills */}
+        <div
+          role="group"
+          aria-label="Filter Rentang Waktu Laporan"
+          className="grid grid-cols-4 p-1 rounded-2xl border"
+          style={{
+            backgroundColor: 'var(--bg-surface-muted)',
+            borderColor: 'var(--border-subtle)',
+          }}
+        >
+          {RANGE_OPTIONS.map((opt) => {
+            const active = rangeKey === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRangeKey(opt.id)}
+                className="py-2 px-1 rounded-xl text-[11.5px] font-bold transition-all cursor-pointer truncate"
+                style={{
+                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                  color: active ? 'var(--status-savings)' : 'var(--ink-secondary)',
+                  boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Custom Rounded Pocket Filter Dropdown */}
+        <div ref={pocketWrapRef} className="relative">
+          <button
+            type="button"
+            aria-label="Filter Kantong Laporan"
+            aria-haspopup="listbox"
+            aria-expanded={pocketMenuOpen}
+            onClick={() => setPocketMenuOpen((v) => !v)}
+            className="w-full text-xs font-bold pl-3.5 pr-4 py-2.5 rounded-2xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: pocketMenuOpen ? 'var(--status-savings)' : 'var(--border-subtle)',
+              color: 'var(--ink-primary)',
+            }}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              {activePocketOption.dotColor && (
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: activePocketOption.dotColor }}
+                />
+              )}
+              <span className="truncate">{activePocketOption.label}</span>
+            </span>
+            <ChevronDown
+              size={15}
+              className="shrink-0 transition-transform duration-200"
+              style={{
+                color: 'var(--ink-secondary)',
+                transform: pocketMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              }}
+            />
+          </button>
+
+          {pocketMenuOpen && (
+            <div
+              role="listbox"
+              aria-label="Pilihan Kantong Laporan"
+              className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl border p-1.5 shadow-xl max-h-60 overflow-y-auto animate-fade-slide"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              {pocketOptions.map((opt) => {
+                const selected = opt.value === activePocketOption.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      setSelectedCategoryId(opt.value);
+                      setPocketMenuOpen(false);
+                    }}
+                    className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: selected ? 'var(--status-savings-soft)' : 'transparent',
+                      color: selected ? 'var(--status-savings)' : 'var(--ink-primary)',
+                      fontWeight: selected ? 700 : 600,
+                    }}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      {opt.dotColor && (
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: opt.dotColor }} />
+                      )}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
+                    {selected && <Check size={14} className="shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Active Filter Context Strip */}
+        {isFiltered && report && (
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-semibold truncate" style={{ color: 'var(--ink-secondary)' }}>
+              {report.range_label}
+              {report.selected_category_name ? ` • ${report.selected_category_name}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setRangeKey('1m');
+                setSelectedCategoryId('ALL');
+              }}
+              className="text-[11px] font-bold shrink-0 cursor-pointer"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              Reset
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ==================== RINGKASAN KAS / KANTONG ==================== */}
       <section className="sb-card p-3.5 space-y-3">
         {/* Emerald Vault Banner */}
         <div
@@ -165,11 +283,15 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
             <Wallet size={18} color="#6EE7B7" />
           </span>
           <div className="min-w-0">
-            <div className="text-[11px] font-medium" style={{ color: 'rgba(255, 255, 255, 0.78)' }}>
-              Pemasukan Bulanan
+            <div className="text-[11px] font-medium truncate" style={{ color: 'rgba(255, 255, 255, 0.78)' }}>
+              {isPocketFiltered
+                ? `Alokasi ${report?.selected_category_name}`
+                : isMultiMonth
+                  ? `Pemasukan (${report?.period_count} Bulan)`
+                  : 'Pemasukan Bulanan'}
             </div>
             <div className="currency-num text-[20px] font-extrabold leading-tight mt-0.5">
-              {formatRupiah(cashflow.planned_income)}
+              {formatRupiah(isPocketFiltered ? (report?.pocket_allocated_total ?? 0) : cashflow.planned_income)}
             </div>
           </div>
         </div>
@@ -187,7 +309,7 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
               <ArrowUpRight size={14} />
             </span>
             <div className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              Total Pengeluaran
+              {isPocketFiltered ? 'Terpakai' : 'Total Pengeluaran'}
             </div>
             <div className="currency-num text-[14px] font-extrabold mt-0.5">{formatRupiah(cashflow.total_expense)}</div>
             <div className="text-[10px] font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
@@ -206,22 +328,24 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
               <ArrowDownLeft size={14} />
             </span>
             <div className="text-[10.5px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              Total Pemasukan Tambahan
+              {isPocketFiltered ? 'Rata-rata / Bulan' : 'Total Pemasukan Tambahan'}
             </div>
-            <div className="currency-num text-[14px] font-extrabold mt-0.5">{formatRupiah(cashflow.extra_income)}</div>
+            <div className="currency-num text-[14px] font-extrabold mt-0.5">
+              {formatRupiah(isPocketFiltered ? (report?.pocket_average_per_month ?? 0) : cashflow.extra_income)}
+            </div>
             <div className="text-[10px] font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-              {cashflow.income_count} transaksi
+              {isPocketFiltered ? `Dalam ${report?.period_count ?? 1} bulan` : `${cashflow.income_count} transaksi`}
             </div>
           </div>
         </div>
 
-        {/* Total Tersisa Row (ZERO Kantong Kosong row!) */}
+        {/* Footer Balance Row */}
         <div
           className="pt-2.5 px-1 border-t flex items-center justify-between"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <span className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-            Total Tersisa
+            {isPocketFiltered ? 'Sisa Alokasi Kantong' : 'Total Tersisa'}
           </span>
           <span
             className="currency-num text-[15px] font-extrabold"
@@ -232,20 +356,27 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
         </div>
       </section>
 
-      {/* ==================== SS 13 & 14: PETA PENGGUNAAN UANG ==================== */}
+      {/* ==================== PETA PENGGUNAAN UANG ==================== */}
       <section className="sb-card p-4 space-y-4">
-        <h2 className="text-[11px] font-extrabold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
-          PETA PENGGUNAAN UANG
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[11px] font-extrabold tracking-wider uppercase" style={{ color: 'var(--ink-secondary)' }}>
+            {isPocketFiltered ? 'PORSI PENGELUARAN KANTONG' : 'PETA PENGGUNAAN UANG'}
+          </h2>
+          {isMultiMonth && (
+            <span className="text-[10px] font-bold" style={{ color: 'var(--ink-secondary)' }}>
+              {report?.period_count} Bulan
+            </span>
+          )}
+        </div>
 
         {breakdown.length === 0 ? (
           <p className="text-xs text-center py-6" style={{ color: 'var(--ink-secondary)' }}>
-            Belum ada pengeluaran tercatat di bulan ini untuk ditampilkan di Peta Penggunaan Uang.
+            Belum ada pengeluaran tercatat pada pilihan ini untuk ditampilkan.
           </p>
         ) : (
           <>
             <div className="flex justify-center py-1">
-              <DonutChart items={breakdown} totalAmount={cashflow.total_expense} size={172} />
+              <DonutChart items={breakdown} totalAmount={donutTotal} size={172} />
             </div>
 
             <div className="space-y-2.5 pt-1">
@@ -275,7 +406,7 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
         )}
       </section>
 
-      {/* ==================== SS 14 & 16: ANALISIS KEUANGAN + TREN 6 BULAN ==================== */}
+      {/* ==================== ANALISIS KEUANGAN + TREN ==================== */}
       {analysis && (
         <section className="sb-card p-4 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -301,7 +432,7 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
             <HealthScoreRing score={analysis.score} size={58} />
             <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                Skor Kesehatan Keuangan
+                {isPocketFiltered ? `Performa ${report?.selected_category_name}` : 'Skor Kesehatan Keuangan'}
               </div>
               <p className="text-[11px] leading-relaxed mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
                 {analysis.summary_text}
@@ -316,13 +447,17 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
               style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border-subtle)' }}
             >
               <div className="text-[10px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                Tabungan
+                {isPocketFiltered ? 'Terpakai' : 'Tabungan'}
               </div>
               <div className="currency-num text-[14px] font-extrabold mt-0.5" style={{ color: 'var(--ink-primary)' }}>
-                {analysis.savings_ratio}%
+                {isPocketFiltered
+                  ? `${report && report.pocket_allocated_total > 0 ? Math.round((cashflow.total_expense / report.pocket_allocated_total) * 100) : 0}%`
+                  : `${analysis.savings_ratio}%`}
               </div>
               <div className="currency-num text-[10px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
-                {formatCompactRupiah(analysis.savings_amount, { withPrefix: true })}
+                {formatCompactRupiah(isPocketFiltered ? cashflow.total_expense : analysis.savings_amount, {
+                  withPrefix: true,
+                })}
               </div>
             </div>
 
@@ -375,41 +510,48 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
 
           {/* 6-Month Interactive Expense Trend Bar Chart */}
           <div className="pt-1 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[11.5px] font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-                Tren Pengeluaran ({analysis.trend_6_months.length} Bulan)
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-extrabold truncate" style={{ color: 'var(--ink-primary)' }}>
+                {isPocketFiltered
+                  ? `Tren ${report?.selected_category_name} (${analysis.trend_6_months.length} Bln)`
+                  : `Tren Pengeluaran (${analysis.trend_6_months.length} Bulan)`}
               </span>
-              <span className="text-[10px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
+              <span className="text-[10px] font-medium shrink-0" style={{ color: 'var(--ink-secondary)' }}>
                 Ketuk bulan
               </span>
             </div>
 
             <div className="grid grid-cols-6 gap-2 items-end h-[116px] pt-5">
               {analysis.trend_6_months.map((item) => {
-                const heightPct = Math.max(10, Math.round((item.total_expense / maxTrendExpense) * 100));
+                const heightPct =
+                  item.total_expense > 0 ? Math.max(10, Math.round((item.total_expense / maxTrendExpense) * 100)) : 4;
+                const activeColor =
+                  isPocketFiltered && report?.selected_category_color
+                    ? report.selected_category_color
+                    : 'var(--emerald-mid)';
                 return (
                   <button
                     key={item.period_id}
                     type="button"
                     onClick={() => {
-                      if (!item.is_active) onSwitchPeriod(item.period_id);
+                      if (item.period_id !== period.id) onSwitchPeriod(item.period_id);
                     }}
                     className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer group"
                     aria-label={`Lihat laporan ${item.display_label}`}
                   >
                     <span
                       className="currency-num text-[9.5px] font-bold"
-                      style={{ color: item.is_active ? 'var(--emerald-vault)' : 'var(--ink-secondary)' }}
+                      style={{ color: item.is_active ? 'var(--status-savings)' : 'var(--ink-secondary)' }}
                     >
                       {formatCompactRupiah(item.total_expense)}
                     </span>
                     <div className="w-full flex-1 flex items-end justify-center">
                       <div
-                        className="w-full max-w-[28px] rounded-t-lg transition-all duration-600"
+                        className="w-full max-w-[28px] rounded-t-lg transition-all duration-500"
                         style={{
                           height: barsReady ? `${heightPct}%` : '4%',
-                          backgroundColor: item.is_active ? 'var(--emerald-mid)' : 'var(--bg-surface-muted)',
-                          border: item.is_active ? '1px solid var(--status-savings)' : '1px solid var(--border-subtle)',
+                          backgroundColor: item.is_active ? activeColor : 'var(--bg-surface-muted)',
+                          border: item.is_active ? `1px solid ${activeColor}` : '1px solid var(--border-subtle)',
                         }}
                       />
                     </div>
@@ -441,87 +583,6 @@ export const TabLaporan: React.FC<TabLaporanProps> = ({
           )}
         </section>
       )}
-
-      {/* ==================== SS 16: SPLIT EKSPOR LAPORAN 3 FORMAT ==================== */}
-      <div ref={menuWrapRef} className="relative pt-1">
-        {formatMenuOpen && (
-          <div
-            role="menu"
-            className="absolute right-0 bottom-full mb-2 w-48 rounded-2xl border shadow-xl p-1.5 z-30 animate-fade-slide"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            {FORMAT_META.map((opt) => {
-              const active = opt.id === selectedFormat;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setSelectedFormat(opt.id);
-                    setFormatMenuOpen(false);
-                  }}
-                  className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
-                  style={{
-                    backgroundColor: active ? 'var(--bg-surface-muted)' : 'transparent',
-                  }}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="w-7 h-7 rounded-lg inline-flex items-center justify-center"
-                      style={{ backgroundColor: opt.bg, color: opt.color }}
-                    >
-                      {renderFormatIcon(opt.id, 14)}
-                    </span>
-                    <div>
-                      <div className="text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
-                        {opt.label}
-                      </div>
-                      <div className="text-[10px]" style={{ color: 'var(--ink-secondary)' }}>
-                        {opt.ext}
-                      </div>
-                    </div>
-                  </div>
-                  {active && <Check size={14} style={{ color: 'var(--status-savings)' }} />}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="sb-card flex items-stretch overflow-hidden" style={{ borderRadius: '18px' }}>
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={handleExportClick}
-            className="flex-1 py-3.5 px-4 inline-flex items-center justify-center gap-2 text-[13px] font-extrabold cursor-pointer transition-opacity hover:opacity-85 disabled:opacity-50"
-            style={{ color: 'var(--ink-primary)' }}
-          >
-            <Download size={16} />
-            <span>{exporting ? 'Menyiapkan...' : 'Ekspor Laporan'}</span>
-          </button>
-
-          <button
-            type="button"
-            aria-label="Pilih Format Ekspor"
-            aria-expanded={formatMenuOpen}
-            onClick={() => setFormatMenuOpen((v) => !v)}
-            className="px-3.5 border-l inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer transition-colors"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: activeFormatMeta.color,
-              backgroundColor: 'var(--bg-canvas)',
-            }}
-          >
-            {renderFormatIcon(activeFormatMeta.id, 14)}
-            <span>{activeFormatMeta.label}</span>
-            <ChevronDown size={13} />
-          </button>
-        </div>
-      </div>
     </div>
   );
 };

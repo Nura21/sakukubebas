@@ -37,6 +37,7 @@ export interface AppWorkspace {
   activeTab: TabKey;
   pengaturanSubView: PengaturanSubView;
   themeMode: 'light' | 'dark';
+  hideBalances: boolean;
   navStyle: NavStyle;
   heroExpanded: boolean;
   monthSlideDir: 'left' | 'right' | null;
@@ -64,6 +65,7 @@ export interface AppWorkspace {
   handleJumpToPocketTransactions: (categoryId: string) => void;
   handleSwitchPeriod: (periodId: string, dir?: 'left' | 'right') => Promise<void>;
   handleToggleTheme: () => Promise<void>;
+  handleToggleHideBalances: () => Promise<void>;
   handleChangeNavStyle: (style: NavStyle) => Promise<void>;
   handleReplayTour: () => void;
   handleTourStepChange: (next: number) => void;
@@ -81,6 +83,7 @@ export function useAppWorkspace(): AppWorkspace {
   const [activeTab, setActiveTab] = useState<TabKey>('kantong');
   const [pengaturanSubView, setPengaturanSubView] = useState<PengaturanSubView>('root');
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
+  const [hideBalances, setHideBalances] = useState(false);
   const [navStyle, setNavStyle] = useState<NavStyle>('classic');
   const [heroExpanded, setHeroExpanded] = useState(false);
   const [monthSlideDir, setMonthSlideDir] = useState<'left' | 'right' | null>(null);
@@ -136,6 +139,7 @@ export function useAppWorkspace(): AppWorkspace {
       const mode: 'light' | 'dark' = settings.theme_mode === 'dark' ? 'dark' : 'light';
       setThemeMode(mode);
       applyThemeClass(mode);
+      setHideBalances(settings.hide_balances === '1');
 
       const savedNav = settings.nav_style;
       if (savedNav === 'classic' || savedNav === 'floating' || savedNav === 'side') {
@@ -310,6 +314,17 @@ export function useAppWorkspace(): AppWorkspace {
     }
   };
 
+  const handleToggleHideBalances = async () => {
+    triggerLightHaptic();
+    const next = !hideBalances;
+    setHideBalances(next);
+    try {
+      await budgetService.setSetting('hide_balances', next ? '1' : '0');
+    } catch {
+      // non-fatal
+    }
+  };
+
   const handleChangeNavStyle = async (style: NavStyle) => {
     triggerLightHaptic();
     setNavStyle(style);
@@ -389,6 +404,7 @@ export function useAppWorkspace(): AppWorkspace {
     activeTab,
     pengaturanSubView,
     themeMode,
+    hideBalances,
     navStyle,
     heroExpanded,
     monthSlideDir,
@@ -416,6 +432,7 @@ export function useAppWorkspace(): AppWorkspace {
     handleJumpToPocketTransactions,
     handleSwitchPeriod,
     handleToggleTheme,
+    handleToggleHideBalances,
     handleChangeNavStyle,
     handleReplayTour,
     handleTourStepChange,

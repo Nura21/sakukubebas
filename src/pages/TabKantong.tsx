@@ -7,6 +7,7 @@ import { CopyMonthModal } from '../components/CopyMonthModal';
 import { HeroSummaryCard } from '../components/HeroSummaryCard';
 import { MonthNavigatorHeader } from '../components/MonthNavigatorHeader';
 import { PocketDetailModal } from '../components/PocketDetailModal';
+import { useMonthSwipe } from '../hooks/useMonthSwipe';
 import { budgetService } from '../services/budgetService';
 import type { BudgetPeriod, CategoryDashboardItem, NavStyle, PeriodDashboard } from '../types/budget';
 import { getPeriodBounds } from '../utils/format';
@@ -16,8 +17,10 @@ interface TabKantongProps {
   periods: BudgetPeriod[];
   navStyle: NavStyle;
   heroExpanded: boolean;
+  hideBalances: boolean;
   monthSlideDir: 'left' | 'right' | null;
   onToggleHeroExpand: () => void;
+  onToggleHideBalances: () => void;
   onSwitchPeriod: (periodId: string, dir?: 'left' | 'right') => void;
   onJumpToPocketTransactions: (categoryId: string) => void;
   onRefresh: (toastText?: string) => Promise<void>;
@@ -28,8 +31,10 @@ export const TabKantong: React.FC<TabKantongProps> = ({
   periods,
   navStyle,
   heroExpanded,
+  hideBalances,
   monthSlideDir,
   onToggleHeroExpand,
+  onToggleHideBalances,
   onSwitchPeriod,
   onJumpToPocketTransactions,
   onRefresh,
@@ -40,6 +45,11 @@ export const TabKantong: React.FC<TabKantongProps> = ({
   const [editingCategory, setEditingCategory] = useState<EditableCategoryData | null>(null);
 
   const bounds = getPeriodBounds(dashboard.period.period_key);
+  const { swipeHandlers } = useMonthSwipe({
+    periods,
+    activePeriodId: dashboard.period.id,
+    onSwitchPeriod,
+  });
 
   const openAddCategory = () => {
     setEditingCategory(null);
@@ -68,7 +78,7 @@ export const TabKantong: React.FC<TabKantongProps> = ({
     monthSlideDir === 'left' ? 'animate-month-left' : monthSlideDir === 'right' ? 'animate-month-right' : '';
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div {...swipeHandlers} className="flex-1 flex flex-col min-h-0 overflow-hidden touch-pan-y">
       {/* PINNED TOP HEADER: Month Switcher + Hero Card (SS 03) */}
       <header className="sb-pinned-header">
         <div className="sb-container space-y-3">
@@ -78,7 +88,13 @@ export const TabKantong: React.FC<TabKantongProps> = ({
             onSelectPeriod={(id, dir) => onSwitchPeriod(id, dir)}
             onOpenCopyMonth={() => setCopyModalOpen(true)}
           />
-          <HeroSummaryCard dashboard={dashboard} expanded={heroExpanded} onToggleExpand={onToggleHeroExpand} />
+          <HeroSummaryCard
+            dashboard={dashboard}
+            expanded={heroExpanded}
+            hideBalances={hideBalances}
+            onToggleExpand={onToggleHeroExpand}
+            onToggleHideBalances={onToggleHideBalances}
+          />
         </div>
       </header>
 

@@ -3,6 +3,7 @@ export type BucketNatureCode = 'NEEDS' | 'SAVINGS' | 'WANTS' | 'SOCIAL';
 export type NavStyle = 'classic' | 'floating' | 'side';
 
 export type ExportFormat = 'excel' | 'pdf' | 'csv';
+export type ReportRangeKey = '1m' | '3m' | '6m' | 'all';
 
 export interface BucketNature {
   code: BucketNatureCode;
@@ -215,10 +216,44 @@ export interface FinancialAnalysis {
   trend_6_months: MonthlyTrendItem[];
 }
 
+export interface ReportFilterCategoryOption {
+  id: string;
+  name: string;
+  color_hex: string;
+}
+
+export interface FilteredReportData {
+  range_key: ReportRangeKey;
+  range_label: string;
+  period_count: number;
+  included_period_ids: string[];
+  selected_category_id: string | 'ALL';
+  selected_category_name: string | null;
+  selected_category_color: string | null;
+  available_categories: ReportFilterCategoryOption[];
+  cashflow: ActualCashflow;
+  /** Only populated when a specific pocket is filtered */
+  pocket_allocated_total: number;
+  pocket_average_per_month: number;
+  pocket_remaining_total: number;
+  breakdown: NatureBreakdownItem[];
+  analysis: FinancialAnalysis;
+}
+
 export interface FifoDeletePreview {
   targetPeriods: BudgetPeriod[];
   remainingOtherCount: number;
   activePeriod: BudgetPeriod;
+}
+
+export interface PeriodDeletionSummary {
+  id: string;
+  period_key: string;
+  display_label: string;
+  planned_income: number;
+  tx_count: number;
+  pocket_count: number;
+  total_expense: number;
 }
 
 export interface ReportSnapshot {

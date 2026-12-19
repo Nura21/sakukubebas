@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import { budgetService } from '../services/budgetService';
 import type { CategoryDashboardItem, TransactionType } from '../types/budget';
@@ -50,7 +51,27 @@ const QuickAddFormContent: React.FC<{
   const availablePockets = useMemo(() => localCategories.filter((c) => c.remaining_balance > 0), [localCategories]);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(availablePockets[0]?.id ?? '');
+  const [pocketMenuOpen, setPocketMenuOpen] = useState(false);
+  const pocketWrapRef = useRef<HTMLDivElement | null>(null);
   const [showInlineCategory, setShowInlineCategory] = useState(false);
+
+  useEffect(() => {
+    if (!pocketMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (pocketWrapRef.current && !pocketWrapRef.current.contains(e.target as Node)) {
+        setPocketMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPocketMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [pocketMenuOpen]);
   const [inlineName, setInlineName] = useState('');
   const [inlineBudget, setInlineBudget] = useState<number>(0);
   const [note, setNote] = useState('');
@@ -340,26 +361,95 @@ const QuickAddFormContent: React.FC<{
             </div>
           ) : (
             <>
-              <select
-                id="quick-add-pocket"
-                value={effectiveCategoryId}
-                onChange={(e) => {
-                  setSelectedCategoryId(e.target.value);
-                  setError('');
-                }}
-                className="w-full text-[13px] font-bold px-3.5 py-3 rounded-2xl border outline-none"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--ink-primary)',
-                }}
-              >
-                {availablePockets.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name} — Tersisa {formatRupiah(cat.remaining_balance)}
-                  </option>
-                ))}
-              </select>
+              <div ref={pocketWrapRef} className="relative">
+                <button
+                  id="quick-add-pocket"
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={pocketMenuOpen}
+                  onClick={() => setPocketMenuOpen((v) => !v)}
+                  className="w-full text-[13px] font-bold pl-3.5 pr-4 py-3 rounded-2xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: 'var(--bg-canvas)',
+                    borderColor: pocketMenuOpen ? 'var(--status-savings)' : 'var(--border-subtle)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {selectedPocket && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: selectedPocket.color_hex }}
+                      />
+                    )}
+                    <span className="truncate">
+                      {selectedPocket
+                        ? `${selectedPocket.name} — Tersisa ${formatRupiah(selectedPocket.remaining_balance)}`
+                        : 'Pilih kantong'}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    size={15}
+                    className="shrink-0 transition-transform duration-200"
+                    style={{
+                      color: 'var(--ink-secondary)',
+                      transform: pocketMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                    }}
+                  />
+                </button>
+
+                {pocketMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Pilihan Kantong"
+                    className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-2xl border p-1.5 shadow-xl max-h-52 overflow-y-auto animate-fade-slide"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    {availablePockets.map((cat) => {
+                      const selected = cat.id === effectiveCategoryId;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          onClick={() => {
+                            setSelectedCategoryId(cat.id);
+                            setPocketMenuOpen(false);
+                            setError('');
+                          }}
+                          className="w-full px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-xs cursor-pointer transition-colors"
+                          style={{
+                            backgroundColor: selected ? 'var(--status-savings-soft)' : 'transparent',
+                            color: selected ? 'var(--status-savings)' : 'var(--ink-primary)',
+                            fontWeight: selected ? 700 : 600,
+                          }}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: cat.color_hex }}
+                            />
+                            <span className="truncate">{cat.name}</span>
+                          </span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span
+                              className="currency-num text-[11px] font-bold"
+                              style={{ color: selected ? 'var(--status-savings)' : 'var(--ink-secondary)' }}
+                            >
+                              {formatRupiah(cat.remaining_balance)}
+                            </span>
+                            {selected && <Check size={14} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               {selectedPocket && (
                 <div className="text-[11px] font-semibold px-0.5 flex items-center justify-between">
@@ -412,8 +502,15 @@ const QuickAddFormContent: React.FC<{
           value={txDate}
           min={periodStartDate}
           max={periodEndDate}
+          onClick={(e) => {
+            try {
+              (e.currentTarget as HTMLInputElement).showPicker?.();
+            } catch {
+              // ignore browsers that disallow programmatic showPicker
+            }
+          }}
           onChange={(e) => setTxDate(e.target.value)}
-          className="w-full text-[13px] font-semibold px-3.5 py-2.5 rounded-2xl border outline-none"
+          className="w-full text-[13px] font-semibold px-3.5 py-2.5 rounded-2xl border outline-none cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-canvas)',
             borderColor: 'var(--border-subtle)',

@@ -7,9 +7,10 @@ interface DonutChartProps {
   items: NatureBreakdownItem[];
   totalAmount?: number;
   size?: number;
+  hideBalances?: boolean;
 }
 
-export const DonutChart: React.FC<DonutChartProps> = ({ items, totalAmount, size = 164 }) => {
+export const DonutChart: React.FC<DonutChartProps> = ({ items, totalAmount, size = 164, hideBalances = false }) => {
   const strokeWidth = 22;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -63,7 +64,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({ items, totalAmount, size
           Total Pengeluaran
         </span>
         <span className="currency-num text-[13px] font-extrabold mt-0.5" style={{ color: 'var(--ink-primary)' }}>
-          {formatRupiah(computedTotal)}
+          {hideBalances ? 'Rp ••••••' : formatRupiah(computedTotal)}
         </span>
       </div>
     </div>

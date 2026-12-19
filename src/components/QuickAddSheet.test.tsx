@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { resetDatabaseForTesting } from '../db/database';
 import { budgetService } from '../services/budgetService';
+import { getPeriodBounds, getPeriodKey, getTodayIsoDate } from '../utils/format';
 
 import { QuickAddSheet } from './QuickAddSheet';
 
@@ -92,5 +93,51 @@ describe('QuickAddSheet v3.0 (Tambah Transaksi & Anti-Saldo-Minus)', () => {
     await waitFor(() => {
       expect(onSaved).toHaveBeenCalledWith('Pemasukan Rp 250.000 masuk ke Sisa Uang', expect.any(String));
     });
+  });
+
+  it('defaults date to today for current month and to the 1st of the month for past months (e.g. 2026-08-01)', () => {
+    const todayIso = getTodayIsoDate();
+    const currentBounds = getPeriodBounds(getPeriodKey());
+
+    const { rerender } = render(
+      <QuickAddSheet
+        open={true}
+        periodId={periodId}
+        periodStartDate={currentBounds.startDate}
+        periodEndDate={currentBounds.endDate}
+        categories={[]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('Tanggal transaksi')).toHaveValue(todayIso);
+
+    // Switching to a past month (August 2026) defaults to 2026-08-01 with calendar bounded to August
+    rerender(
+      <QuickAddSheet
+        open={false}
+        periodId={periodId}
+        periodStartDate="2026-08-01"
+        periodEndDate="2026-08-31"
+        categories={[]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    rerender(
+      <QuickAddSheet
+        open={true}
+        periodId={periodId}
+        periodStartDate="2026-08-01"
+        periodEndDate="2026-08-31"
+        categories={[]}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    const pastDateInput = screen.getByLabelText('Tanggal transaksi');
+    expect(pastDateInput).toHaveValue('2026-08-01');
+    expect(pastDateInput).toHaveAttribute('min', '2026-08-01');
+    expect(pastDateInput).toHaveAttribute('max', '2026-08-31');
   });
 });

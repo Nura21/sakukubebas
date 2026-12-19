@@ -7,11 +7,13 @@ import type {
   BudgetPeriod,
   FifoDeletePreview,
   OnboardingDraftItem,
+  PeriodDeletionSummary,
   StarterPack,
   StarterPackItem,
 } from '../types/budget';
 import { getNextPeriodKey, getPeriodBounds, getPeriodKey } from '../utils/format';
 
+import { demoDataService } from './demoDataService';
 import { sanitizeRupiahAmount } from './validators';
 
 export const periodService = {
@@ -204,13 +206,14 @@ export const periodService = {
     });
   },
 
-  async copyPeriodToNextMonth(sourcePeriodId: string): Promise<BudgetPeriod> {
+  async copyPeriodToNextMonth(sourcePeriodId: string, targetPeriodKey?: string): Promise<BudgetPeriod> {
     const db = await getDatabase();
     const srcRows = await db.query<BudgetPeriod>('SELECT * FROM budget_periods WHERE id = ?', [sourcePeriodId]);
     const src = srcRows[0];
     if (!src) throw new Error('Periode sumber tidak ditemukan');
 
-    const nextKey = getNextPeriodKey(src.period_key);
+    const nextKey =
+      targetPeriodKey && /^\d{4}-\d{2}$/.test(targetPeriodKey) ? targetPeriodKey : getNextPeriodKey(src.period_key);
     const bounds = getPeriodBounds(nextKey);
     let targetPeriodId = '';
 
@@ -312,5 +315,100 @@ export const periodService = {
     });
 
     return preview.targetPeriods;
+  },
+
+  /**
+   * Lists every available period in SQLite with transaction & pocket counts
+   * so users can selectively pick months (or select all) to delete.
+   */
+  async getPeriodDeletionSummaries(): Promise<PeriodDeletionSummary[]> {
+    const db = await getDatabase();
+    const rows = await db.query<{
+      id: string;
+      period_key: string;
+      planned_income: number;
+      tx_count: number;
+      pocket_count: number;
+      total_expense: number;
+    }>(
+      `SELECT
+         bp.id,
+         bp.period_key,
+         bp.planned_income,
+         (SELECT COUNT(*) FROM transactions t WHERE t.period_id = bp.id AND t.deleted_at IS NULL) AS tx_count,
+         (SELECT COUNT(*) FROM category_budgets cb WHERE cb.period_id = bp.id) AS pocket_count,
+         (SELECT COALESCE(SUM(t.amount), 0) FROM transactions t WHERE t.period_id = bp.id AND t.type = 'EXPENSE' AND t.deleted_at IS NULL) AS total_expense
+       FROM budget_periods bp
+       ORDER BY bp.period_key ASC`,
+    );
+
+    return rows.map((row) => ({
+      id: row.id,
+      period_key: row.period_key,
+      display_label: getPeriodBounds(row.period_key).displayLabel,
+      planned_income: Number(row.planned_income),
+      tx_count: Number(row.tx_count),
+      pocket_count: Number(row.pocket_count),
+      total_expense: Number(row.total_expense),
+    }));
+  },
+
+  /**
+   * Deletes user-selected period IDs atomically.
+   * - If all available periods are selected, cleanly resets all local data via clearAllData().
+   * - If a subset is selected, deletes only those periods and switches active_period_id if needed.
+   */
+  async deletePeriodsByIds(
+    periodIds: string[],
+    restartOnboardingIfAll = false,
+  ): Promise<{ deletedCount: number; clearedAll: boolean }> {
+    const uniqueIds = Array.from(new Set(periodIds.filter(Boolean)));
+    if (uniqueIds.length === 0) {
+      throw new Error('Pilih minimal satu bulan yang ingin dihapus.');
+    }
+
+    const db = await getDatabase();
+    const allPeriods = await db.query<BudgetPeriod>('SELECT * FROM budget_periods ORDER BY period_key ASC');
+    const existingIdSet = new Set(allPeriods.map((p) => p.id));
+    const validIds = uniqueIds.filter((id) => existingIdSet.has(id));
+    if (validIds.length === 0) {
+      throw new Error('Bulan yang dipilih tidak ditemukan.');
+    }
+
+    const deletingAll = validIds.length >= allPeriods.length;
+    if (deletingAll) {
+      await demoDataService.clearAllData(restartOnboardingIfAll);
+      return { deletedCount: validIds.length, clearedAll: true };
+    }
+
+    const placeholders = validIds.map(() => '?').join(',');
+    const deleteSet = new Set(validIds);
+    const remaining = allPeriods.filter((p) => !deleteSet.has(p.id));
+    const currentActiveId = await this.getSetting('active_period_id');
+
+    await db.transaction(async () => {
+      await db.run(
+        `DELETE FROM transaction_tags WHERE transaction_id IN (SELECT id FROM transactions WHERE period_id IN (${placeholders}))`,
+        validIds,
+      );
+      await db.run(`DELETE FROM budget_reallocations WHERE period_id IN (${placeholders})`, validIds);
+      await db.run(`DELETE FROM transactions WHERE period_id IN (${placeholders})`, validIds);
+      await db.run(`DELETE FROM category_budgets WHERE period_id IN (${placeholders})`, validIds);
+      await db.run(`DELETE FROM budget_periods WHERE id IN (${placeholders})`, validIds);
+
+      if (!currentActiveId || deleteSet.has(currentActiveId)) {
+        const nextActive = remaining[remaining.length - 1];
+        if (nextActive) {
+          await db.run(
+            `INSERT INTO app_settings (key, value, updated_at)
+             VALUES ('active_period_id', ?, datetime('now'))
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
+            [nextActive.id],
+          );
+        }
+      }
+    });
+
+    return { deletedCount: validIds.length, clearedAll: false };
   },
 };
