@@ -50,8 +50,25 @@ test('Saku Bebas v3.0 360x800 (Redmi 13C) visual & functional audit', async ({ p
   await expect(page.getByText('Sehat', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Pengaturan', exact: true }).first().click();
 
-  // 6. Aplikasi & Data -> Floating Glass + Dark Mode
+  // 6. Aplikasi & Data -> Floating Glass + Dark Mode + Impor Excel + Hapus Semua Data
   await page.getByRole('button', { name: /Aplikasi & Data/i }).click();
+  await expect(page.getByRole('button', { name: /Impor Data Excel/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Hapus Semua Data/i })).toBeVisible();
+
+  // Open Impor Data Excel modal -> verify template & upload buttons
+  await page.getByRole('button', { name: /Impor Data Excel/i }).click();
+  await expect(page.getByText('1. Unduh Template Resmi (.xlsx)')).toBeVisible();
+  await expect(page.getByText('2. Pilih File Excel untuk Diimpor')).toBeVisible();
+  await page.getByRole('button', { name: 'Tutup' }).click();
+
+  // Open Hapus Semua Data modal -> confirmation button disabled until checkbox ticked
+  await page.getByRole('button', { name: /Hapus Semua Data/i }).click();
+  const confirmBtn = page.getByRole('button', { name: 'Konfirmasi Hapus Semua Data' });
+  await expect(confirmBtn).toBeDisabled();
+  await page.getByRole('checkbox').check();
+  await expect(confirmBtn).toBeEnabled();
+  await page.getByRole('button', { name: 'Batal' }).click();
+
   await page.getByRole('button', { name: /Gaya Navigasi/i }).click();
   await page.getByText('Floating Glass').click();
   await page.getByRole('switch', { name: /Mode Tampilan/i }).click();

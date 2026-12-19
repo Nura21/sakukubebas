@@ -5,6 +5,7 @@ import {
   Compass,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   LayoutGrid,
   Lock,
   Moon,
@@ -21,6 +22,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcons';
 import { BottomSheet } from '../components/BottomSheet';
 import { CategoryFormModal, type EditableCategoryData } from '../components/CategoryFormModal';
+import { ClearAllDataModal } from '../components/ClearAllDataModal';
+import { ExcelImportModal } from '../components/ExcelImportModal';
 import { FifoDeleteModal } from '../components/FifoDeleteModal';
 import { ManageCategoriesModal } from '../components/ManageCategoriesModal';
 import { NavStyleSheet } from '../components/NavStyleSheet';
@@ -79,9 +82,11 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
   const [categoryFormOpen, setCategoryFormOpen] = useState(false);
   const [editingCat, setEditingCat] = useState<EditableCategoryData | null>(null);
   const [navStyleOpen, setNavStyleOpen] = useState(false);
+  const [excelImportOpen, setExcelImportOpen] = useState(false);
   const [backupSheetOpen, setBackupSheetOpen] = useState(false);
   const [fifoOpen, setFifoOpen] = useState(false);
   const [fifoPreview, setFifoPreview] = useState<FifoDeletePreview | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -124,6 +129,16 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
   const handleConfirmFifoDelete = async () => {
     const deleted = await budgetService.deleteFifoOldestMonths(period.id, 3);
     await onRefresh(`${deleted.length} bulan terlama berhasil dihapus permanen`);
+  };
+
+  const handleConfirmClearAll = async (restartOnboarding: boolean) => {
+    await budgetService.clearAllData(restartOnboarding);
+    if (restartOnboarding) {
+      onSubViewChange('root');
+      await onRefresh('Semua data dihapus — silakan atur ulang anggaranmu');
+    } else {
+      await onRefresh('Semua data berhasil dihapus — siap mulai baru atau impor Excel');
+    }
   };
 
   const handleExportBackup = async () => {
@@ -294,7 +309,31 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* 4. Simpan Cadangan Data */}
+          {/* 4. Impor Data Excel (Multi-Bulan / Backfill) */}
+          <button
+            type="button"
+            onClick={() => setExcelImportOpen(true)}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--status-savings-soft)', color: 'var(--status-savings)' }}
+              >
+                <FileSpreadsheet size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Impor Data Excel</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  Impor banyak bulan sekaligus (.xlsx)
+                </div>
+              </div>
+            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+          </button>
+
+          {/* 5. Simpan Cadangan Data */}
           <button
             type="button"
             onClick={() => setBackupSheetOpen(true)}
@@ -311,17 +350,41 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
               <div className="min-w-0">
                 <div className="text-[13.5px] font-bold truncate">Simpan Cadangan Data</div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Simpan cadangan data lokalmu
+                  Simpan cadangan data lokalmu (.json)
                 </div>
               </div>
             </div>
             <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
           </button>
 
-          {/* 5. Hapus Data (FIFO 3 Bulan) */}
+          {/* 6. Hapus Data Bulanan (FIFO 3 Bulan) */}
           <button
             type="button"
             onClick={handleOpenFifo}
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0"
+                style={{ backgroundColor: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
+              >
+                <Trash2 size={17} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-bold truncate">Hapus Data Bulanan</div>
+                <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
+                  Hapus 3 bulan terlama secara otomatis
+                </div>
+              </div>
+            </div>
+            <ChevronRight size={16} className="shrink-0" style={{ color: 'var(--ink-secondary)' }} />
+          </button>
+
+          {/* 7. Hapus Semua Data (dengan Konfirmasi) */}
+          <button
+            type="button"
+            onClick={() => setClearAllOpen(true)}
             className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left cursor-pointer active:opacity-80"
             style={{ borderColor: 'var(--border-subtle)' }}
           >
@@ -333,9 +396,11 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
                 <Trash2 size={17} />
               </span>
               <div className="min-w-0">
-                <div className="text-[13.5px] font-bold truncate">Hapus Data</div>
+                <div className="text-[13.5px] font-bold truncate" style={{ color: 'var(--status-over)' }}>
+                  Hapus Semua Data
+                </div>
                 <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                  Menghapus data keuangan bulanan
+                  Bersihkan seluruh data untuk mulai dari awal
                 </div>
               </div>
             </div>
@@ -431,12 +496,30 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
           </div>
         </BottomSheet>
 
+        {/* Impor Data Excel Multi-Bulan / Backfill */}
+        <ExcelImportModal
+          open={excelImportOpen}
+          onClose={() => setExcelImportOpen(false)}
+          onImported={async (msg) => {
+            await onRefresh(msg);
+          }}
+          onToast={onToast}
+        />
+
         {/* SS 18: Hapus Data FIFO (3 Bulan Terlama) */}
         <FifoDeleteModal
           open={fifoOpen}
           preview={fifoPreview}
           onClose={() => setFifoOpen(false)}
           onConfirmDelete={handleConfirmFifoDelete}
+        />
+
+        {/* Hapus Semua Data dengan Konfirmasi */}
+        <ClearAllDataModal
+          open={clearAllOpen}
+          periodCount={periods.length}
+          onClose={() => setClearAllOpen(false)}
+          onConfirmClear={handleConfirmClearAll}
         />
       </div>
     );
@@ -567,7 +650,7 @@ export const TabPengaturan: React.FC<TabPengaturanProps> = ({
             <div className="min-w-0">
               <div className="text-[13.5px] font-bold truncate">Aplikasi &amp; Data</div>
               <div className="text-[11px] truncate" style={{ color: 'var(--ink-secondary)' }}>
-                Panduan, tampilan, navigasi &amp; data
+                Impor Excel, tampilan, cadangan &amp; hapus data
               </div>
             </div>
           </div>
