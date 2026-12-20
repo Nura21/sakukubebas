@@ -1,16 +1,20 @@
 {
+  "id": "./",
   "short_name": "Saku Bebas",
   "name": "Saku Bebas — Atur uang, tanpa kaku",
+  "description": "Aplikasi anggaran & catatan keuangan pribadi 100% offline di perangkatmu.",
   "icons": [
     {
       "src": "assets/icon-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "assets/icon-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "favicon.png",
@@ -18,8 +22,10 @@
       "type": "image/png"
     }
   ],
-  "start_url": ".",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "theme_color": "#05241A",
+  "orientation": "portrait",
+  "theme_color": "#062C20",
   "background_color": "#05241A"
 }

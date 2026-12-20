@@ -1,8 +1,21 @@
+import { Capacitor } from '@capacitor/core';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Register offline PWA Service Worker on web (e.g., GitHub Pages / iPhone Add to Home Screen)
+if (
+  import.meta.env.PROD &&
+  !Capacitor.isNativePlatform() &&
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+  });
+}
 
 // Auto-reveal thin scrollbar only while actively scrolling any container
 if (typeof document !== 'undefined') {
