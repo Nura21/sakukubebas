@@ -41,8 +41,7 @@
     "react-router-dom": "^6.30.0",
     "sql.js": "^1.17.0",
     "tailwindcss": "^4.3.5",
-    "uuid": "^14.0.3",
-    "write-excel-file": "^4.1.1"
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",

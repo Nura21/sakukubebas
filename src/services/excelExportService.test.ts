@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate';
+import JSZip from 'jszip';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetDatabaseForTesting } from '../db/database';
@@ -38,12 +38,13 @@ describe('reportExportService (3-Format Export: ExcelJS .xlsx, PDF A4, CSV UTF-8
     expect(bytes[0]).toBe(0x50); // 'P'
     expect(bytes[1]).toBe(0x4b); // 'K'
 
-    const archive = unzipSync(bytes);
-    const workbookXml = strFromU8(archive['xl/workbook.xml']);
-    const stylesXml = strFromU8(archive['xl/styles.xml']);
-    const sharedStringsXml = archive['xl/sharedStrings.xml'] ? strFromU8(archive['xl/sharedStrings.xml']) : '';
-    const sheet1Xml = strFromU8(archive['xl/worksheets/sheet1.xml']);
-    const sheet2Xml = strFromU8(archive['xl/worksheets/sheet2.xml']);
+    const zip = await JSZip.loadAsync(bytes);
+    const workbookXml = await zip.file('xl/workbook.xml')!.async('string');
+    const stylesXml = await zip.file('xl/styles.xml')!.async('string');
+    const sharedStringsFile = zip.file('xl/sharedStrings.xml');
+    const sharedStringsXml = sharedStringsFile ? await sharedStringsFile.async('string') : '';
+    const sheet1Xml = await zip.file('xl/worksheets/sheet1.xml')!.async('string');
+    const sheet2Xml = await zip.file('xl/worksheets/sheet2.xml')!.async('string');
     const allText = workbookXml + sharedStringsXml + sheet1Xml + sheet2Xml;
 
     // 2 sheets: Ringkasan + Daftar Transaksi (NO Log Geser Jatah)
