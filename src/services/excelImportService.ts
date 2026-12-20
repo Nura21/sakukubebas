@@ -1,11 +1,9 @@
-import { Capacitor } from '@capacitor/core';
-import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
 import type ExcelJS from 'exceljs';
 import { v4 as uuidv4 } from 'uuid';
 
 import { getDatabase } from '../db/database';
 import type { BucketNatureCode, BudgetPeriod, Category, TransactionType } from '../types/budget';
+import { shareOrDownloadFile } from '../utils/fileDownload';
 import { getPeriodBounds } from '../utils/format';
 
 import { sanitizeRupiahAmount } from './validators';
@@ -221,17 +219,6 @@ function parseTransactionType(raw: string): TransactionType | null {
   if (s.includes('masuk') || s === 'income' || s === 'in') return 'INCOME';
   if (s.includes('luar') || s.includes('keluar') || s === 'expense' || s === 'out') return 'EXPENSE';
   return null;
-}
-
-async function blobToBase64(blob: Blob): Promise<string> {
-  const arrayBuffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
 }
 
 function findHeaderRowIndex(ws: ExcelJS.Worksheet, expectedFirstColPrefix: string): number {
@@ -475,31 +462,12 @@ export const excelImportService = {
 
   async downloadOrShareTemplate(): Promise<string> {
     const { blob, fileName } = await this.buildTemplateWorkbookBlob();
-    if (Capacitor.isNativePlatform()) {
-      const base64Data = await blobToBase64(blob);
-      const saved = await Filesystem.writeFile({
-        path: fileName,
-        data: base64Data,
-        directory: Directory.Cache,
-      });
-      await Share.share({
-        title: 'Template Impor Excel Saku Bebas',
-        text: 'Template resmi impor multi-bulan Saku Bebas (.xlsx)',
-        url: saved.uri,
-        dialogTitle: 'Simpan / Bagikan Template Excel',
-      });
-      return fileName;
-    }
-
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return fileName;
+    return shareOrDownloadFile({
+      blob,
+      fileName,
+      title: 'Template Impor Excel Saku Bebas',
+      text: 'Template resmi impor multi-bulan Saku Bebas (.xlsx)',
+    });
   },
 
   /**

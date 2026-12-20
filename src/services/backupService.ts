@@ -1,7 +1,3 @@
-import { Capacitor } from '@capacitor/core';
-import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
-
 import { getDatabase } from '../db/database';
 import type {
   AppSettingRecord,
@@ -14,6 +10,7 @@ import type {
   TransactionRecord,
   TransactionTagRecord,
 } from '../types/budget';
+import { shareOrDownloadFile } from '../utils/fileDownload';
 
 const REQUIRED_DATA_KEYS: (keyof BackupPayloadV1['data'])[] = [
   'app_settings',
@@ -214,33 +211,12 @@ export const backupService = {
   async saveAndShareBackup(payload: BackupPayloadV1): Promise<string> {
     const jsonString = JSON.stringify(payload, null, 2);
     const fileName = `sakubebas-backup-${new Date().toISOString().slice(0, 10)}.json`;
-
-    if (Capacitor.isNativePlatform()) {
-      const result = await Filesystem.writeFile({
-        path: fileName,
-        data: jsonString,
-        directory: Directory.Cache,
-        encoding: Encoding.UTF8,
-      });
-
-      await Share.share({
-        title: 'Backup SakuBebas (JSON)',
-        text: 'File cadangan data anggaran SakuBebas (offline-first)',
-        url: result.uri,
-        dialogTitle: 'Bagikan / Simpan Backup SakuBebas',
-      });
-      return fileName;
-    }
-
     const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    return fileName;
+    return shareOrDownloadFile({
+      blob,
+      fileName,
+      title: 'Backup Saku Bebas (JSON)',
+      text: 'File cadangan data anggaran Saku Bebas (offline-first)',
+    });
   },
 };

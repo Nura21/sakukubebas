@@ -4,6 +4,7 @@ import { Share } from '@capacitor/share';
 import type ExcelJS from 'exceljs';
 
 import type { CategoryCardStatus, ExportFormat, ReportSnapshot } from '../types/budget';
+import { shareOrDownloadFile } from '../utils/fileDownload';
 import { formatCompactRupiah, formatRupiah, formatShortDateId, getPeriodBounds } from '../utils/format';
 
 import { budgetService } from './budgetService';
@@ -53,48 +54,13 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-async function blobToBase64(blob: Blob): Promise<string> {
-  const arrayBuffer = await blob.arrayBuffer();
-  const bytes = new Uint8Array(arrayBuffer);
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-
 async function triggerBlobDownloadOrShare(params: {
   blob: Blob;
   fileName: string;
   title: string;
   text: string;
 }): Promise<string> {
-  if (Capacitor.isNativePlatform()) {
-    const base64Data = await blobToBase64(params.blob);
-    const saved = await Filesystem.writeFile({
-      path: params.fileName,
-      data: base64Data,
-      directory: Directory.Cache,
-    });
-    await Share.share({
-      title: params.title,
-      text: params.text,
-      url: saved.uri,
-      dialogTitle: params.title,
-    });
-    return params.fileName;
-  }
-
-  const url = URL.createObjectURL(params.blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = params.fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return params.fileName;
+  return shareOrDownloadFile(params);
 }
 
 export const reportExportService = {
