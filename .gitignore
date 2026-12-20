@@ -36,7 +36,9 @@ yarn-error.log*
 /blob-report/
 /playwright/.cache/
 
-# Local release/build archives
+# Local release/build archives & signing keys (never commit private keystores)
 /release/
 /*.apk
 /*.zip
+*.keystore
+*.jks
