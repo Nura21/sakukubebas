@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:translateX="80.1520"
+        android:translateY="80.1520"
+        android:scaleX="0.532067"
+        android:scaleY="0.532067">
+        <path android:fillColor="#1B1D29" android:pathData="M 61 53.25 L 179 53.25 A 33 33 0 0 1 212 86.25 L 212 192.25 A 33 33 0 0 1 179 225.25 L 61 225.25 A 33 33 0 0 1 28 192.25 L 28 86.25 A 33 33 0 0 1 61 53.25 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M 59 86.25 A 50.5 50.5 0 1 0 160 86.25 A 50.5 50.5 0 1 0 59 86.25 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M 142 65.25 C 139 36.25 161 19.25 199 19.25 C 202 57.25 184 79.25 151 78.25 Z" />
+        <path android:fillColor="#0FB680" android:pathData="M 67 86.25 A 42.5 42.5 0 1 0 152 86.25 A 42.5 42.5 0 1 0 67 86.25 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M 75.3 86.25 A 34.2 34.2 0 1 0 143.7 86.25 A 34.2 34.2 0 1 0 75.3 86.25 Z" />
+        <path android:fillColor="#0FB680" android:pathData="M 80.7 86.25 A 28.8 28.8 0 1 0 138.3 86.25 A 28.8 28.8 0 1 0 80.7 86.25 Z" />
+        <path android:fillColor="#0FB680" android:pathData="M 138 14.75 C 139.5 23.25 143 26.25 151.5 27.75 C 143 29.25 139.5 32.25 138 40.75 C 136.5 32.25 133 29.25 124.5 27.75 C 133 26.25 136.5 23.25 138 14.75 Z" />
+        <path android:fillColor="#0FB680" android:pathData="M 151 62.75 C 146 40.25 162.5 26.25 193 26.25 C 193.5 55.75 180 70.25 156.5 69.25 C 160.5 58.75 168 49.25 178.5 41.25 C 166 46.75 157 54.25 151 62.75 Z" />
+        <group>
+            <clip-path android:pathData="M 61 53.25 L 179 53.25 A 33 33 0 0 1 212 86.25 L 212 192.25 A 33 33 0 0 1 179 225.25 L 61 225.25 A 33 33 0 0 1 28 192.25 L 28 86.25 A 33 33 0 0 1 61 53.25 Z" />
+            <path android:fillColor="#443BCC" android:pathData="M 59 51.25 C 48 63.25 50 78.25 68 86.25 C 92 96.25 134 103.25 170 113.25 C 198 121.25 212 135.25 214 153.25 L 214 227.25 L 161 227.25 C 180 216.25 186 202.25 185 189.25 C 184 174.25 170 167.25 144 162.25 C 110 155.25 74 149.25 48 135.25 C 33 127.25 26 115.25 26 99.25 L 26 51.25 Z" />
+        </group>
+    </group>
+</vector>

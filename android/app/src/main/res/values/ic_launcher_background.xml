@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Vault Deep Emerald - Saku Bebas v3.1 -->
-    <color name="ic_launcher_background">#05241A</color>
+    <!-- Clean Pure White Launcher Canvas (WhatsApp / Material parity) -->
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

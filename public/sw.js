@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sakubebas-pwa-v5';
+const CACHE_NAME = 'sakubebas-pwa-v6';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

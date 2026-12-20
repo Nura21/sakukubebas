@@ -46,120 +46,112 @@ const App: React.FC = () => {
     );
   }
 
-  if (!ws.splashDone || !ws.dbReady) {
-    return (
-      <IonApp>
-        <SplashScreen onComplete={ws.handleSplashComplete} />
-      </IonApp>
-    );
-  }
-
-  if (!ws.onboardingDone || !ws.dashboard) {
-    return (
-      <IonApp>
-        <Suspense fallback={<TabSkeleton variant="kantong" />}>
-          <Onboarding onCompleted={ws.handleOnboardingCompleted} />
-        </Suspense>
-      </IonApp>
-    );
-  }
-
+  const showSplashOverlay = !ws.splashDone || !ws.dbReady;
   // + button is visible on Kantong & Transaksi, hidden on Pengaturan (Page 3 Spec)
   const showAddButton = ws.activeTab !== 'pengaturan';
 
   return (
     <IonApp>
-      <div className="sb-shell">
-        <Suspense fallback={<TabSkeleton variant={ws.activeTab} />}>
-          {ws.activeTab === 'kantong' && (
-            <TabKantong
-              dashboard={ws.dashboard}
-              periods={ws.periods}
-              navStyle={ws.navStyle}
-              heroExpanded={ws.heroExpanded}
-              hideBalances={ws.hideBalances}
-              monthSlideDir={ws.monthSlideDir}
-              onToggleHeroExpand={ws.toggleHeroExpanded}
-              onToggleHideBalances={ws.handleToggleHideBalances}
-              onSwitchPeriod={ws.handleSwitchPeriod}
-              onJumpToPocketTransactions={ws.handleJumpToPocketTransactions}
-              onRefresh={ws.loadWorkspace}
-            />
-          )}
+      {ws.dbReady && (!ws.onboardingDone || !ws.dashboard) && (
+        <Suspense fallback={<TabSkeleton variant="kantong" />}>
+          <Onboarding onCompleted={ws.handleOnboardingCompleted} />
+        </Suspense>
+      )}
 
-          {ws.activeTab === 'transaksi' && (
-            <TabTransaksi
-              period={ws.dashboard.period}
-              periods={ws.periods}
-              categories={ws.dashboard.categories}
-              navStyle={ws.navStyle}
-              filterCategoryId={ws.txFilterCatId}
-              searchQuery={ws.txSearch}
-              highlightedTxId={ws.highlightedTxId}
-              monthSlideDir={ws.monthSlideDir}
-              refreshTick={ws.refreshTick}
-              onFilterCategoryChange={ws.setTxFilterCatId}
-              onSearchQueryChange={ws.setTxSearch}
-              onSwitchPeriod={ws.handleSwitchPeriod}
-              onSoftDeleteTransaction={ws.handleSoftDeleteTransaction}
-              onRefresh={ws.loadWorkspace}
-            />
-          )}
+      {ws.dbReady && ws.onboardingDone && ws.dashboard && (
+        <div className="sb-shell">
+          <Suspense fallback={<TabSkeleton variant={ws.activeTab} />}>
+            {ws.activeTab === 'kantong' && (
+              <TabKantong
+                dashboard={ws.dashboard}
+                periods={ws.periods}
+                navStyle={ws.navStyle}
+                heroExpanded={ws.heroExpanded}
+                hideBalances={ws.hideBalances}
+                monthSlideDir={ws.monthSlideDir}
+                onToggleHeroExpand={ws.toggleHeroExpanded}
+                onToggleHideBalances={ws.handleToggleHideBalances}
+                onSwitchPeriod={ws.handleSwitchPeriod}
+                onJumpToPocketTransactions={ws.handleJumpToPocketTransactions}
+                onRefresh={ws.loadWorkspace}
+              />
+            )}
 
-          {ws.activeTab === 'pengaturan' && (
-            <main
-              className={`sb-scroll-area ${ws.navStyle === 'side' ? 'sb-scroll-area-side' : 'sb-scroll-area-no-fab'}`}
-            >
-              <TabPengaturan
+            {ws.activeTab === 'transaksi' && (
+              <TabTransaksi
                 period={ws.dashboard.period}
                 periods={ws.periods}
-                themeMode={ws.themeMode}
+                categories={ws.dashboard.categories}
                 navStyle={ws.navStyle}
-                subView={ws.pengaturanSubView}
+                filterCategoryId={ws.txFilterCatId}
+                searchQuery={ws.txSearch}
+                highlightedTxId={ws.highlightedTxId}
+                monthSlideDir={ws.monthSlideDir}
                 refreshTick={ws.refreshTick}
-                onSubViewChange={ws.setPengaturanSubView}
-                onToggleTheme={ws.handleToggleTheme}
-                onChangeNavStyle={ws.handleChangeNavStyle}
-                onReplayTour={ws.handleReplayTour}
+                onFilterCategoryChange={ws.setTxFilterCatId}
+                onSearchQueryChange={ws.setTxSearch}
                 onSwitchPeriod={ws.handleSwitchPeriod}
-                onExportReport={ws.handleExportReport}
+                onSoftDeleteTransaction={ws.handleSoftDeleteTransaction}
                 onRefresh={ws.loadWorkspace}
-                onToast={(msg) => ws.showToast(msg)}
               />
-            </main>
-          )}
-        </Suspense>
+            )}
 
-        {/* 3 Navigation Styles: Klasik (Standar), Floating Glass, Side Edge */}
-        <NavigationChrome
-          navStyle={ws.navStyle}
-          activeTab={ws.activeTab}
-          showAddButton={showAddButton}
-          onSelectTab={ws.handleSwitchTab}
-          onQuickAdd={() => ws.setQuickAddOpen(true)}
-        />
+            {ws.activeTab === 'pengaturan' && (
+              <main
+                className={`sb-scroll-area ${ws.navStyle === 'side' ? 'sb-scroll-area-side' : 'sb-scroll-area-no-fab'}`}
+              >
+                <TabPengaturan
+                  period={ws.dashboard.period}
+                  periods={ws.periods}
+                  themeMode={ws.themeMode}
+                  navStyle={ws.navStyle}
+                  subView={ws.pengaturanSubView}
+                  refreshTick={ws.refreshTick}
+                  onSubViewChange={ws.setPengaturanSubView}
+                  onToggleTheme={ws.handleToggleTheme}
+                  onChangeNavStyle={ws.handleChangeNavStyle}
+                  onReplayTour={ws.handleReplayTour}
+                  onSwitchPeriod={ws.handleSwitchPeriod}
+                  onExportReport={ws.handleExportReport}
+                  onRefresh={ws.loadWorkspace}
+                  onToast={(msg) => ws.showToast(msg)}
+                />
+              </main>
+            )}
+          </Suspense>
 
-        {/* SS 09: Tambah Transaksi */}
-        <QuickAddSheet
-          open={ws.quickAddOpen}
-          periodId={ws.dashboard.period.id}
-          periodStartDate={ws.dashboard.period.start_date}
-          periodEndDate={ws.dashboard.period.end_date}
-          categories={ws.dashboard.categories}
-          onClose={() => ws.setQuickAddOpen(false)}
-          onSaved={(msg, createdTxId) => ws.loadWorkspace(msg, createdTxId)}
-          onErrorToast={(msg) => ws.showToast(msg)}
-        />
+          {/* 3 Navigation Styles: Klasik (Standar), Floating Glass, Side Edge */}
+          <NavigationChrome
+            navStyle={ws.navStyle}
+            activeTab={ws.activeTab}
+            showAddButton={showAddButton}
+            onSelectTab={ws.handleSwitchTab}
+            onQuickAdd={() => ws.setQuickAddOpen(true)}
+          />
 
-        <AppTour
-          open={ws.tourOpen}
-          step={ws.tourStep}
-          onStepChange={ws.handleTourStepChange}
-          onFinish={ws.handleFinishTour}
-        />
+          {/* SS 09: Tambah Transaksi */}
+          <QuickAddSheet
+            open={ws.quickAddOpen}
+            periodId={ws.dashboard.period.id}
+            periodStartDate={ws.dashboard.period.start_date}
+            periodEndDate={ws.dashboard.period.end_date}
+            categories={ws.dashboard.categories}
+            onClose={() => ws.setQuickAddOpen(false)}
+            onSaved={(msg, createdTxId) => ws.loadWorkspace(msg, createdTxId)}
+            onErrorToast={(msg) => ws.showToast(msg)}
+          />
 
-        <UndoToast toast={ws.toast} onDismiss={ws.dismissToast} />
-      </div>
+          <AppTour
+            open={ws.tourOpen}
+            step={ws.tourStep}
+            onStepChange={ws.handleTourStepChange}
+            onFinish={ws.handleFinishTour}
+          />
+
+          <UndoToast toast={ws.toast} onDismiss={ws.dismissToast} />
+        </div>
+      )}
+      {showSplashOverlay && <SplashScreen onComplete={ws.handleSplashComplete} />}
     </IonApp>
   );
 };

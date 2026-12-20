@@ -21,6 +21,6 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#05241A",
-  "background_color": "#05241A"
+  "theme_color": "#FFFFFF",
+  "background_color": "#FFFFFF"
 }
