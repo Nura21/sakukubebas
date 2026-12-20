@@ -1,11 +1,11 @@
-const CACHE_NAME = 'sakubebas-pwa-v3';
+const CACHE_NAME = 'sakubebas-pwa-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
       .then((cache) =>
-        cache.addAll(['./', './index.html', './manifest.json', './favicon.png', './assets/icon-1024x1024.png']),
+        cache.addAll(['./', './index.html', './manifest.json', './favicon.png', './assets/icon-512x512.png']),
       )
       .then(() => self.skipWaiting()),
   );
